@@ -392,9 +392,6 @@ We also fit the nested null models (`Value ~ 1`) to compute the likelihood-ratio
 null_gam  <- IGcov_MLE(Value ~ 1, data = ig_data_sample, subject = "Id", mixing = "gamma")
 null_sbtn <- IGcov_MLE(Value ~ 1, data = ig_data_sample, subject = "Id", mixing = "sbtn2")
 
-k <- length(fit_gam$par)
-n_obs <- nrow(ig_data_sample)
-
 if (has_gg) {
   null_gg <- GammaGammaCov::GGcov_MLE(Value ~ 1, data = ig_data_sample, subject = "Id")
   nll_vec <- c(fit_gam$value, fit_sbtn$value, fit_gg$value)
@@ -404,8 +401,6 @@ if (has_gg) {
   fit_tab <- data.frame(
     Model   = c("IG-Gamma", "IG-SBTN2", "Gamma-Gamma"),
     NLL     = round(nll_vec, 2),
-    AIC     = round(2 * nll_vec + 2 * k, 2),
-    BIC     = round(2 * nll_vec + log(n_obs) * k, 2),
     LRT_cov = round(lrt_vec, 2)
   )
 } else {
@@ -413,14 +408,12 @@ if (has_gg) {
   fit_tab <- data.frame(
     Model   = c("IG-Gamma", "IG-SBTN2"),
     NLL     = round(nll_vec, 2),
-    AIC     = round(2 * nll_vec + 2 * k, 2),
-    BIC     = round(2 * nll_vec + log(n_obs) * k, 2),
     LRT_cov = round(2 * c(null_gam$value - fit_gam$value,
                           null_sbtn$value - fit_sbtn$value), 2)
   )
 }
 knitr::kable(fit_tab, row.names = FALSE,
-             caption = "In-sample fit comparison on ig_data_sample (k = 7 parameters).")
+             caption = "In-sample fit comparison on ig_data_sample (all models have k = 7 parameters; lower NLL is better).")
 ```
 
 Comparing estimated regression coefficients ($\beta$) across models against the true values used to simulate `ig_data_sample`:
@@ -582,7 +575,7 @@ if (has_gg) {
 
 ## 5.5 Reverse Benchmark on Gamma–Gamma Data (`GammaGammaCov::spend_data_sample`)
 
-As a sanity check on model discrimination in the opposite direction, we compare all three models on `GammaGammaCov::spend_data_sample` (300 customers generated from the Gamma–Gamma model). As expected, **Gamma–Gamma** wins decisively by AIC on its own data-generating process, while **`IG-Gamma`** and **`IG-SBTN2`** still recover closely aligned covariate effects:
+As a sanity check on model discrimination in the opposite direction, we compare all three models on `GammaGammaCov::spend_data_sample` (300 customers generated from the Gamma–Gamma model). As expected, **Gamma–Gamma** achieves the lowest NLL on its own data-generating process, while **`IG-Gamma`** and **`IG-SBTN2`** still recover closely aligned covariate effects:
 
 ```{r reverse-benchmark, eval = has_gg}
 sd_s <- GammaGammaCov::spend_data_sample
@@ -593,12 +586,10 @@ rev_gam  <- IGcov_MLE(Price ~ discount + gender + channel,
 rev_sbtn <- IGcov_MLE(Price ~ discount + gender + channel,
                       data = sd_s, subject = "Id", mixing = "sbtn2")
 
-k_rev <- length(rev_gg$par)
 rev_tab <- data.frame(
   Model = c("Gamma-Gamma", "IG-Gamma", "IG-SBTN2"),
-  NLL   = round(c(rev_gg$value, rev_gam$value, rev_sbtn$value), 2),
-  AIC   = round(2 * c(rev_gg$value, rev_gam$value, rev_sbtn$value) + 2 * k_rev, 2)
+  NLL   = round(c(rev_gg$value, rev_gam$value, rev_sbtn$value), 2)
 )
 knitr::kable(rev_tab, row.names = FALSE,
-             caption = "Reverse benchmark on GammaGammaCov::spend_data_sample (Gamma-Gamma DGP).")
+             caption = "Reverse benchmark on GammaGammaCov::spend_data_sample (all models have the same number of parameters; lower NLL is better).")
 ```
