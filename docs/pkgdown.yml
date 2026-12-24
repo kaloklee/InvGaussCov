@@ -1,0 +1,9 @@
+pandoc: 3.1.11.1
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  introduction_to_invgausscov: introduction_to_invgausscov.html
+last_built: 2026-12-24T14:15Z
+urls:
+  reference: https://kaloklee.github.io/InvGaussCov/reference
+  article: https://kaloklee.github.io/InvGaussCov/articles

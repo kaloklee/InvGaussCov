@@ -32,6 +32,16 @@ IGcov_plot_obs(fit_gam, ig_data_sample)
 IGcov_plot_avg(fit_gam, ig_data_sample)
 ```
 
+## Documentation & Vignette
+
+Browse the [package website](https://kaloklee.github.io/InvGaussCov/) and the [full derivation & introductory vignette](https://kaloklee.github.io/InvGaussCov/articles/introduction_to_invgausscov.html) online, or install directly from GitHub:
+
+```r
+# install.packages("remotes")
+remotes::install_github("kaloklee/InvGaussCov", build_vignettes = TRUE)
+vignette("introduction_to_invgausscov", package = "InvGaussCov")
+```
+
 ## License
 
 Apache License (>= 2).

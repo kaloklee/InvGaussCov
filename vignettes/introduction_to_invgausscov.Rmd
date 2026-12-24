@@ -17,26 +17,353 @@ knitr::opts_chunk$set(
 library(InvGaussCov)
 ```
 
-## Overview
-
 **InvGaussCov** fits Inverse-Gaussian mixture models for repeated strictly positive outcomes (such as transaction spend, insurance claim severity, healthcare costs, or durations) with time-varying and time-invariant covariates and unobserved cross-sectional heterogeneity.
 
-For subject $i$ on observation $j = 1, \dots, x_i$ with covariate vector $w_{ij}$ (no intercept) and linear predictor $\eta_{ij} = w_{ij}^\top \beta$:
+It implements two model families, named in `[outcome-level]-[mixing]` order:
+
+1. **`IG-SBTN2`** *(recommended conjugate choice, with `IG-SBTN1` and `IG-SBTN3` variants)*: Inverse-Gaussian outcome distribution with a conjugate **size-biased truncated normal** mixing distribution on $\psi = 1/M$.
+2. **`IG-Gamma`** *(default)*: Inverse-Gaussian outcome distribution with a **Gamma** mixing distribution on $\psi = 1/M$, letting the data estimate the tail shape $q$ continuously.
+
+Sections 1–4 present the complete step-by-step mathematical derivations of both model families and their diagnostic densities; Section 5 walks through estimation, prediction, and diagnostic plotting in R.
+
+---
+
+# 1. `IG-SBTN`: Strictly Conjugate Inverse-Gaussian Models
+
+## 1.1 No-Covariate Core
+
+### Outcome-Level Distribution
+
+Consider a single subject who has $x \ge 1$ observations with strictly positive values $z_1, z_2, \dots, z_x > 0$. Let **$M > 0$** denote the subject's unobserved **true mean outcome per observation**, write $\psi = 1/M > 0$, and denote the observed history by $H_x = (z_1, \dots, z_x)$.
+
+Conditional on $(\psi, \lambda)$, assume each observation is drawn independently from an Inverse-Gaussian distribution with mean $M = 1/\psi$ and shape $\lambda > 0$:
 
 $$
-Z_{ij} \mid \psi_i, \lambda, \beta, w_{ij}
-\stackrel{\text{ind.}}{\sim}
-\operatorname{IG}\!\left(\text{mean} = \frac{e^{\eta_{ij}}}{\psi_i},\;\; \text{shape} = \lambda e^{\eta_{ij}}\right),
+Z_j \mid \psi, \lambda \stackrel{\text{i.i.d.}}{\sim} \operatorname{IG}\!\left(\text{mean} = \frac{1}{\psi},\; \text{shape} = \lambda\right),
+\qquad
+f_Z(z_j \mid \psi, \lambda)
+= \sqrt{\frac{\lambda}{2\pi z_j^3}} \exp\!\left(-\frac{\lambda\,(z_j - 1/\psi)^2}{2\,(1/\psi)^2\,z_j}\right). \tag{1}
 $$
 
-where $M_i = 1 / \psi_i > 0$ is subject $i$'s latent baseline mean outcome (at $w_{ij} = 0$). Two mixing families on $\psi_i > 0$ are provided:
+Here $E[Z_j \mid M] = M = 1/\psi$, $\operatorname{Var}(Z_j \mid M) = M^3/\lambda = 1/(\lambda\psi^3)$, $\operatorname{CV} = 1/\sqrt{\lambda\psi}$, and $\operatorname{Skew} = 3/\sqrt{\lambda\psi}$. Expanding the exponent in powers of $\psi$:
 
-- **`mixing = "gamma"` (`IG-Gamma`, default):** $\psi_i \sim \operatorname{Gamma}(q, \gamma)$, so $M_i \sim \operatorname{InvGamma}(q, \gamma)$. The tail shape $q$ is estimated directly from the data. Although not strictly conjugate, the posterior lands in the generalized size-biased truncated normal family and yields closed-form marginal likelihoods and posterior expectations via the parabolic cylinder function $D_{-q}$.
-- **`mixing = "sbtn2"` (`IG-SBTN2`, recommended conjugate choice):** $\psi_i \sim \operatorname{SBTN}_2(\mu_0, \tau_0)$ with density proportional to $\psi_i^2 \exp(-(\psi_i - \mu_0)^2 / (2\tau_0^2))$ on $(0, \infty)$. Strictly conjugate, closed-form in `pnorm`/`dnorm`, guaranteeing finite $E[M]$ and $\operatorname{Var}(M)$ (`"sbtn3"` is also available when finite marginal $\operatorname{Var}(Z)$ is needed).
+$$
+-\frac{\lambda\,(z_j - 1/\psi)^2}{2\,(1/\psi)^2\,z_j}
+= -\frac{\lambda\,(\psi z_j - 1)^2}{2 z_j}
+= -\frac{\lambda z_j}{2}\,\psi^2 + \lambda\psi - \frac{\lambda}{2 z_j}.
+$$
 
-## Fitting `IG-Gamma` and `IG-SBTN2`
+Multiplying (1) across $j = 1, \dots, x$ gives the joint conditional likelihood:
+
+$$
+f(\mathbf{z} \mid \psi, \lambda)
+= K_0(\mathbf{z}; \lambda)\,\exp\!\left(-\frac{\lambda B_0}{2}\,\psi^2 + \lambda x\,\psi\right), \tag{2}
+$$
+
+where the sufficient statistics and $\psi$-independent prefactor $K_0$ are:
+
+$$
+S_{\log z} = \sum_{j=1}^{x} \log z_j, \qquad
+B_0 = \sum_{j=1}^{x} z_j, \qquad
+A_0 = \sum_{j=1}^{x} \frac{1}{z_j}, \qquad
+K_0(\mathbf{z}; \lambda) = \left(\frac{\lambda}{2\pi}\right)^{x/2} \exp\!\left(-\frac{3}{2}S_{\log z} - \frac{\lambda}{2}A_0\right).
+$$
+
+Without covariates, the conditional expected value of the next observation $Z_{x+1}$ equals the conditional posterior mean of $M$:
+
+$$
+E[Z_{x+1} \mid H_x] = E\bigl[E[Z_{x+1} \mid \psi] \mid H_x\bigr] = E[M \mid H_x] = E\!\left[\frac{1}{\psi} \;\middle|\; H_x\right].
+$$
+
+### Auxiliary Integrals
+
+For any $\mu \in \mathbb{R}$, $\tau > 0$, and integer $k \ge 0$, define
+
+$$
+I_k(\mu, \tau) = \int_0^\infty \psi^k \exp\!\left(-\frac{(\psi - \mu)^2}{2\tau^2}\right) d\psi.
+$$
+
+Substitute $u = (\psi - \mu)/\tau$ ($\psi = \mu + \tau u$, $d\psi = \tau\,du$, lower limit $-a$ where $a = \mu/\tau \in \mathbb{R}$), and let $\phi, \Phi$ denote the standard normal PDF and CDF (with $\phi(-a) = \phi(a)$, $\int_{-a}^{\infty}\phi(u)\,du = \Phi(a)$, and $\phi'(u) = -u\phi(u)$):
+
+- **$k = 0$:**
+  $$I_0(\mu, \tau) = \sqrt{2\pi}\,\tau \int_{-a}^{\infty} \phi(u)\,du = \sqrt{2\pi}\,\tau\,\Phi(a) \equiv \sqrt{2\pi}\,\tau\,h_0(a). \tag{3a}$$
+- **$k = 1$** (using $\int_{-a}^{\infty} u\phi(u)\,du = [-\phi(u)]_{-a}^{\infty} = \phi(a)$):
+  $$I_1(\mu, \tau) = \sqrt{2\pi}\,\tau\bigl[\mu\,\Phi(a) + \tau\,\phi(a)\bigr] = \sqrt{2\pi}\,\tau^2\,h_1(a), \qquad h_1(a) \equiv a\,\Phi(a) + \phi(a). \tag{3b}$$
+- **$k = 2$** (integrating $\int_{-a}^{\infty} u^2\phi(u)\,du = [-u\phi(u)]_{-a}^{\infty} + \int_{-a}^{\infty}\phi(u)\,du = 0 - a\phi(-a) + \Phi(a) = \Phi(a) - a\phi(a)$ by parts):
+  $$I_2(\mu, \tau) = \sqrt{2\pi}\,\tau^3\,h_2(a), \qquad h_2(a) \equiv (a^2 + 1)\Phi(a) + a\,\phi(a) = a\,h_1(a) + \Phi(a). \tag{3c}$$
+- **General recurrence ($k \ge 2$) and $k = 3$:** Integrating $\int_0^\infty (\psi - \mu)\psi^{k-1} e^{-(\psi-\mu)^2/(2\tau^2)}\,d\psi$ by parts gives $I_k = \mu I_{k-1} + (k - 1)\tau^2 I_{k-2}$ (the boundary term vanishes at $0$ and $\infty$ for $k \ge 2$), so $I_k(\mu, \tau) = \sqrt{2\pi}\,\tau^{k+1}\,h_k(a)$ with $h_k(a) = a\,h_{k-1}(a) + (k - 1)h_{k-2}(a)$. For $k = 3$:
+  $$h_3(a) = a\,h_2(a) + 2\,h_1(a) = (a^3 + 3a)\Phi(a) + (a^2 + 2)\phi(a), \qquad I_3(\mu, \tau) = \sqrt{2\pi}\,\tau^4\,h_3(a). \tag{3d}$$
+- **Why $k = -1$ diverges:** On $(0, \epsilon]$, $\exp(-(\psi - \mu)^2/(2\tau^2)) \ge c > 0$, so $\int_0^\epsilon \psi^{-1} \exp(-(\psi-\mu)^2/(2\tau^2))\,d\psi \ge c \int_0^\epsilon \psi^{-1}\,d\psi = \infty$.
+
+### Mixing Prior, Marginal Likelihood, and Posterior (`IG-SBTN2`)
+
+Setting $r = 2$ ensures both $E[M] = I_1/I_2$ and $\operatorname{Var}(M) = I_0/I_2 - (I_1/I_2)^2$ are finite ($\mu_0 \in \mathbb{R}$, $\tau_0 > 0$, $a_0 = \mu_0/\tau_0$):
+
+$$
+g_2(\psi \mid \mu_0, \tau_0)
+= \frac{\psi^2}{I_2(\mu_0, \tau_0)} \exp\!\left(-\frac{(\psi - \mu_0)^2}{2\tau_0^2}\right)
+= \frac{\psi^2}{\sqrt{2\pi}\,\tau_0^3\,h_2(a_0)} \exp\!\left(-\frac{(\psi - \mu_0)^2}{2\tau_0^2}\right),
+\qquad \psi > 0. \tag{4}
+$$
+
+Integrating $\psi$ out of the product of (2) and (4), complete the square in the exponent with $D = 1 + \lambda\tau_0^2 B_0$, $\tau_x = \tau_0 / \sqrt{D}$, $\mu_x = (\mu_0 + \lambda\tau_0^2 x)/D$, and $a_x = \mu_x/\tau_x = (a_0 + \lambda\tau_0 x)/\sqrt{D}$:
+
+$$
+-\frac{\lambda B_0}{2}\,\psi^2 + \lambda x\,\psi - \frac{(\psi - \mu_0)^2}{2\tau_0^2}
+= -\frac{(\psi - \mu_x)^2}{2\tau_x^2} + \frac{1}{2}\bigl(a_x^2 - a_0^2\bigr).
+$$
+
+Pulling $\exp\!\left(\frac{1}{2}(a_x^2 - a_0^2)\right)$ outside the integral yields $I_2(\mu_x, \tau_x)$, and $\frac{I_2(\mu_x, \tau_x)}{I_2(\mu_0, \tau_0)} = \left(\frac{\tau_x}{\tau_0}\right)^3 \frac{h_2(a_x)}{h_2(a_0)} = D^{-3/2}\frac{h_2(a_x)}{h_2(a_0)}$:
+
+$$
+L_{\text{IG-SBTN2}}(\lambda, \mu_0, \tau_0 \mid \mathbf{z})
+= \left(\frac{\lambda}{2\pi}\right)^{x/2}
+  \exp\!\left(-\frac{3}{2}S_{\log z} - \frac{\lambda}{2}A_0 + \frac{1}{2}(a_x^2 - a_0^2)\right)
+  \frac{1}{(1 + \lambda\tau_0^2 B_0)^{3/2}}\,\frac{h_2(a_x)}{h_2(a_0)}. \tag{5}
+$$
+
+By Bayes' theorem, the posterior stays in the exact same $\operatorname{SBTN}_2$ family: $g_2(\psi \mid H_x) = g_2(\psi \mid \mu_x, \tau_x)$, where $\mu_x$ is a precision-weighted average of $\mu_0$ and the subject's inverse sample mean $x/B_0 = 1/\bar{z}$:
+
+$$
+\mu_x = \left(\frac{\tau_0^{-2}}{\tau_0^{-2} + \lambda B_0}\right)\mu_0 + \left(\frac{\lambda B_0}{\tau_0^{-2} + \lambda B_0}\right)\frac{1}{\bar{z}}.
+$$
+
+Integrating $1/\psi$ against $g_2(\psi \mid \mu_x, \tau_x)$ gives the conditional expected value given history $H_x$:
+
+$$
+E[Z_{x+1} \mid H_x] = E[M \mid H_x]
+= \frac{1}{I_2(\mu_x, \tau_x)} \int_0^\infty \psi \exp\!\left(-\frac{(\psi - \mu_x)^2}{2\tau_x^2}\right) d\psi
+= \frac{I_1(\mu_x, \tau_x)}{I_2(\mu_x, \tau_x)}
+= \frac{1}{\tau_x}\,\frac{h_1(a_x)}{h_2(a_x)}. \tag{6}
+$$
+
+## 1.2 Incorporating Time-Varying and Static Covariates
+
+Attach a $K \times 1$ covariate vector $w_j$ (no intercept) to each observation $j = 1, \dots, x$, with $\beta \in \mathbb{R}^K$, $\eta_j = w_j^\top \beta$, and history $H_x = \{(z_1, w_1), \dots, (z_x, w_x)\}$.
+
+**Notation ($M$ vs. $Z_j$):**
+
+- **$M = 1/\psi > 0$** is the subject's unobserved **baseline mean outcome** (expected value when $w_j = 0$).
+- **$Z_j > 0$** is the **observed outcome** on observation $j$ with covariates $w_j$, so $E[Z_j \mid \psi, w_j] = M\,e^{\eta_j} = e^{\eta_j}/\psi$.
+- **Conditional expected value given history $H_x$** for a future observation $x + 1$ with known covariates $w_{x+1}$ is $E[Z_{x+1} \mid H_x, w_{x+1}] = e^{\eta_{x+1}}\,E[M \mid H_x]$.
+
+Model observed outcome $Z_j > 0$ directly as:
+
+$$
+Z_j \mid \psi, \lambda, \beta, w_j \stackrel{\text{ind.}}{\sim} \operatorname{IG}\!\left(\text{mean} = \frac{e^{\eta_j}}{\psi},\;\; \text{shape} = \lambda e^{\eta_j}\right),
+$$
+
+whose density is
+
+$$
+\begin{aligned}
+f_Z(z_j \mid \psi, \lambda, \beta, w_j)
+&= \sqrt{\frac{\lambda e^{\eta_j}}{2\pi z_j^3}}
+   \exp\!\left(-\frac{\lambda e^{\eta_j}\,(z_j - e^{\eta_j}/\psi)^2}{2\,(e^{\eta_j}/\psi)^2\,z_j}\right) \\
+&= \sqrt{\frac{\lambda}{2\pi}}\,z_j^{-3/2} e^{\frac{1}{2}\eta_j}
+   \exp\!\left(-\frac{\lambda}{2}\,z_j^{-1} e^{\eta_j}\right)
+   \exp\!\left(-\frac{\lambda z_j e^{-\eta_j}}{2}\,\psi^2 + \lambda\psi\right),
+\qquad z_j > 0,
+\end{aligned} \tag{7}
+$$
+
+with conditional moments $E[Z_j \mid \psi, w_j] = e^{\eta_j}/\psi$, $\operatorname{Var}(Z_j \mid \psi, w_j) = e^{2\eta_j}/(\lambda\psi^3)$, $\operatorname{CV} = 1/\sqrt{\lambda\psi}$ (covariate-invariant), and $\operatorname{Skew} = 3/\sqrt{\lambda\psi}$.
+
+Multiplying (7) across $j = 1, \dots, x$ reproduces the exact same kernel in $\psi$ as (2):
+
+$$
+f(\mathbf{z} \mid \psi, \lambda, \beta, \mathbf{w})
+= K(\mathbf{z}, \mathbf{w}; \lambda, \beta)\,\exp\!\left(-\frac{\lambda B}{2}\,\psi^2 + \lambda x\,\psi\right), \tag{8}
+$$
+
+with covariate-adjusted sufficient statistics and prefactor:
+
+$$
+S_{\log z} = \sum_{j=1}^{x} \log z_j, \qquad
+S_\eta = \sum_{j=1}^{x} \eta_j, \qquad
+B = \sum_{j=1}^{x} z_j e^{-\eta_j}, \qquad
+A = \sum_{j=1}^{x} z_j^{-1} e^{\eta_j},
+$$
+
+$$
+K(\mathbf{z}, \mathbf{w}; \lambda, \beta)
+= \left(\frac{\lambda}{2\pi}\right)^{x/2}
+  \exp\!\left(-\frac{3}{2}S_{\log z} + \frac{1}{2}S_\eta - \frac{\lambda}{2}A\right).
+$$
+
+Every integration step from Section 1.1 carries over verbatim with $(B_0, A_0, K_0) \mapsto (B, A, K)$:
+
+- **Marginal log-likelihood (`IG-SBTN2`):** with $D = 1 + \lambda\tau_0^2 B$, $\tau_x = \tau_0/\sqrt{D}$, $\mu_x = (\mu_0 + \lambda\tau_0^2 x)/D$, and $a_x = (a_0 + \lambda\tau_0 x)/\sqrt{D}$,
+  $$
+  \ell_{\text{IG-SBTN2}}
+  = \frac{x}{2}\bigl(\log\lambda - \log(2\pi)\bigr)
+    - \frac{3}{2}S_{\log z} + \frac{1}{2}S_\eta
+    - \frac{3}{2}\log(1 + \lambda\tau_0^2 B)
+    - \frac{\lambda}{2}A + \frac{1}{2}(a_x^2 - a_0^2)
+    + \log h_2(a_x) - \log h_2(a_0). \tag{9}
+  $$
+  *(Cancellation-free deviance form: $-\frac{\lambda}{2}A + \frac{1}{2}(a_x^2 - a_0^2) = -\frac{\lambda}{2}(A - x^2/B) - \frac{\lambda(x - \mu_0 B)^2}{2 B(1 + \lambda\tau_0^2 B)} \le 0$.)*
+- **Conditional expected value given history $H_x$ and covariates $w_{x+1}$:**
+  $$
+  E[M \mid H_x] = \frac{1}{\tau_x}\,\frac{h_1(a_x)}{h_2(a_x)}, \qquad
+  E[Z_{x+1} \mid H_x, w_{x+1}] = e^{\eta_{x+1}}\,E[M \mid H_x] = \frac{e^{\eta_{x+1}}}{\tau_x}\,\frac{h_1(a_x)}{h_2(a_x)}, \tag{10}
+  $$
+  with closed-form posterior variance $\operatorname{Var}(M \mid H_x) = \frac{1}{\tau_x^2}\!\left[\frac{\Phi(a_x)}{h_2(a_x)} - \left(\frac{h_1(a_x)}{h_2(a_x)}\right)^2\right] < \infty$.
+- **Scale identifiability & standardization:** Shifting $\eta_j' = \eta_j + c$ leaves (7) and (4) invariant under $\psi' = e^c\psi$, $\lambda' = e^{-c}\lambda$, $\mu_0' = e^c\mu_0$, $\tau_0' = e^c\tau_0$, $a_0' = a_0$. Hence **no intercept** is included in $w_j$. Under internal standardization $w_j' = (w_j - \text{ctr})/\text{scl}$ ($\eta_j = \eta_j' + s$, $s = (\text{ctr}/\text{scl})^\top\beta_s$), the back-transform is $\beta = \beta_s/\text{scl}$, $\log\lambda = \log\lambda' - s$, $\log\tau_0 = \log\tau_0' + s$, $a_0 = a_0'$, $\mu_0 = a_0'\tau_0$.
+
+## 1.3 Choice of $r$ and Why $r$ Is Not Estimated in `IG-SBTN`
+
+For any fixed integer $r \ge 1$, only the normalizing ratio $D^{-(r+1)/2}\,h_r(a_x)/h_r(a_0)$ in (5)/(9) and $h_{r-1}(a_x)/h_r(a_x)$ in (6)/(10) change:
+
+- **Recommended default — `IG-SBTN2` ($r = 2$):** Finite $E[M]$ and $\operatorname{Var}(M)$, closed-form in `pnorm`/`dnorm`, well-conditioned.
+- **Not recommended — `IG-SBTN1` ($r = 1$):** Forces $\operatorname{Var}(M) = \infty$ everywhere with no meaningful gain in simplicity or fit.
+- **Optional — `IG-SBTN3` ($r = 3$):** Minimal conjugate model with finite marginal (and posterior predictive) outcome variance $\operatorname{Var}(Z \mid w)$ (since $\operatorname{Var}(Z \mid M) = M^3/\lambda$ requires $E[M^3] < \infty$):
+  $$
+  \operatorname{Var}(Z \mid w)
+  = e^{2\eta}\left[\frac{1}{\lambda\tau_0^3}\,\frac{\Phi(a_0)}{h_3(a_0)} + \frac{1}{\tau_0^2}\left(\frac{h_1(a_0)}{h_3(a_0)} - \left(\frac{h_2(a_0)}{h_3(a_0)}\right)^2\right)\right] < \infty
+  $$
+  *(replacing $(\mu_0, \tau_0, a_0)$ by $(\mu_x, \tau_x, a_x)$ for $\operatorname{Var}(Z_{x+1} \mid H_x, w_{x+1})$).*
+- **Why estimating continuous $r > 0$ inside `IG-SBTN` is not advised:**
+  1. Non-integer $r$ loses the elementary `pnorm`/`dnorm` form (requiring the parabolic cylinder function $D_{-(r+1)}$).
+  2. Jointly estimating $(r, \mu_0, \tau_0)$ creates a weakly identified 3-parameter mixing family on $(0, \infty)$ (sufficient statistics $\log\psi, \psi, \psi^2$) with strong collinearity.
+  3. To estimate the tail exponent continuously from data without overparameterizing, drop the quadratic prior term ($\tau_0 \to \infty$) to obtain **`IG-Gamma`** (Section 2).
+
+---
+
+# 2. `IG-Gamma`: Non-Conjugate Yet Closed-Form Inverse-Gaussian Model
+
+## 2.1 How a Non-Conjugate Prior Still Gives a Closed Form
+
+A common misconception is that a **conjugate** prior is required to obtain a closed-form marginal likelihood and posterior mean. In reality:
+
+- **Strict conjugacy** means the prior and posterior belong to the **exact same family** $\mathcal{F}$: $\text{Prior} \in \mathcal{F}$ and $\text{Prior} \times \text{Likelihood} \in \mathcal{F}$.
+- **Closed-form marginalization without strict conjugacy** occurs whenever the prior belongs to a **simpler sub-family (or boundary case)** $\mathcal{G} \subset \mathcal{F}$ such that multiplying by the likelihood lifts the posterior into the larger family $\mathcal{F}$ — and $\mathcal{F}$ still has a known normalizing integral.
+
+### Two Classic Examples
+
+- **Normal likelihood + Laplace prior *(structural twin of `IG-Gamma`)*:** For $X \mid \theta \sim \mathcal{N}(\theta, \sigma^2)$ (quadratic kernel $e^{-(\theta - x)^2/(2\sigma^2)}$) and $\theta \sim \operatorname{Laplace}(0, b)$ (linear kernel $\frac{1}{2b} e^{-|\theta|/b}$), the posterior is **not Laplace** — it becomes a two-piece **truncated normal**. Splitting $\int_{-\infty}^{\infty} = \int_0^\infty + \int_{-\infty}^0$ and completing the square on each half gives a closed-form marginal density via $\Phi$:
+  $$
+  f(x) = \frac{e^{\sigma^2/(2b^2)}}{2b}\left[
+    e^{-x/b}\,\Phi\!\left(\frac{x - \sigma^2/b}{\sigma}\right)
+    + e^{x/b}\,\Phi\!\left(\frac{-x - \sigma^2/b}{\sigma}\right)
+  \right].
+  $$
+- **Exponential likelihood + Inverse-Gamma prior *(Generalized Inverse Gaussian)*:** For $T \mid \lambda \sim \operatorname{Exp}(\lambda)$ ($f(t \mid \lambda) = \lambda e^{-\lambda t}$) and $\lambda \sim \operatorname{InvGamma}(\alpha, \beta)$ ($g(\lambda) = \frac{\beta^\alpha}{\Gamma(\alpha)}\lambda^{-\alpha-1} e^{-\beta/\lambda}$), the posterior $\propto \lambda^{(1-\alpha)-1} e^{-t\lambda - \beta/\lambda}$ lands in the **Generalized Inverse Gaussian (GIG)** family, yet integrates in closed form via the modified Bessel function $K_\nu$:
+  $$
+  f(t) = \frac{2\beta^\alpha}{\Gamma(\alpha)}\left(\frac{\beta}{t}\right)^{(1-\alpha)/2} K_{1-\alpha}\!\left(2\sqrt{\beta t}\right).
+  $$
+
+### How This Applies to `IG-Gamma`
+
+Consider the overarching 3-term exponential family on $\psi > 0$:
+$$\mathcal{F} = \left\{ \text{densities } \propto \psi^{r} \exp\!\left(-c_2 \psi^2 + c_1 \psi\right) \text{ on } (0, \infty) \right\}.$$
+`IG-SBTN2` starts inside $\mathcal{F}$ with fixed $r = 2$ and $c_2 = \frac{1}{2\tau_0^2} > 0$ (strictly conjugate). `IG-Gamma` starts on the boundary $c_2 = 0$ ($\psi \sim \operatorname{Gamma}(q, \gamma)$, kernel $\psi^{q-1} e^{-\gamma\psi}$). Multiplying by the IG likelihood turns $c_2$ from $0$ to $\frac{\lambda B}{2} > 0$, lifting the posterior out of Gamma and into $\mathcal{F}$, where the integral is still closed-form via the parabolic cylinder function $D_{-q}$.
+
+## 2.2 No-Covariate Core
+
+Let $\psi \sim \operatorname{Gamma}(q, \gamma)$ ($q > 0$, $\gamma > 0$), so $M = 1/\psi \sim \operatorname{InvGamma}(q, \gamma)$:
+
+$$
+g(\psi \mid q, \gamma) = \frac{\gamma^q}{\Gamma(q)}\,\psi^{\,q - 1} e^{-\gamma\psi}, \qquad \psi > 0, \tag{11}
+$$
+
+with prior moments $E[M^k] = \frac{\gamma^k\Gamma(q - k)}{\Gamma(q)}$ for $q > k$ (so $E[M] = \frac{\gamma}{q - 1}$ for $q > 1$ and $\operatorname{Var}(M) = \frac{\gamma^2}{(q - 1)^2(q - 2)}$ for $q > 2$).
+
+**Marginal likelihood:** Integrating $\psi$ out of the product of (2) and (11), rescale via $t = \sqrt{\lambda B_0}\,\psi$ ($\psi^{q-1}\,d\psi = (\lambda B_0)^{-q/2}\,t^{q-1}\,dt$) and set $a_x = \dfrac{\lambda x - \gamma}{\sqrt{\lambda B_0}}$:
+
+$$
+\int_0^\infty \psi^{\,q - 1} \exp\!\left(-\frac{\lambda B_0}{2}\,\psi^2 + (\lambda x - \gamma)\,\psi\right) d\psi
+= (\lambda B_0)^{-q/2} \underbrace{\int_0^\infty t^{\,q - 1} \exp\!\left(-\frac{1}{2}t^2 + a_x t\right) dt}_{J(q, a_x) \;=\; \Gamma(q)\,e^{a_x^2/4}\,D_{-q}(-a_x)},
+$$
+
+where $D_{-q}$ is the parabolic cylinder function (Gradshteyn & Ryzhik, 3.462.1). Substituting back (and cancelling $\Gamma(q)$ in the second form):
+
+$$
+\begin{aligned}
+L_{\text{IG-Gamma}}(\lambda, q, \gamma \mid \mathbf{z})
+&= \left(\frac{\lambda}{2\pi}\right)^{x/2}
+   \exp\!\left(-\frac{3}{2}S_{\log z} - \frac{\lambda}{2}A_0\right)
+   \frac{\gamma^q}{\Gamma(q)\,(\lambda B_0)^{q/2}}\,J(q, a_x) \\
+&= \left(\frac{\lambda}{2\pi}\right)^{x/2}
+   \exp\!\left(-\frac{3}{2}S_{\log z} - \frac{\lambda}{2}A_0\right)
+   \frac{\gamma^q}{(\lambda B_0)^{q/2}}\,e^{a_x^2/4}\,D_{-q}(-a_x).
+\end{aligned} \tag{12}
+$$
+
+**Posterior and conditional expected value given history:** By Bayes' theorem, the posterior lands inside $\mathcal{F}$ with continuous power $r = q - 1$, $\tau_x = (\lambda B_0)^{-1/2}$, and $\mu_x = (\lambda x - \gamma)/(\lambda B_0)$:
+
+$$
+g(\psi \mid H_x)
+= \frac{(\lambda B_0)^{q/2}}{J(q, a_x)}\,\psi^{\,q - 1}
+  \exp\!\left(-\frac{\lambda B_0}{2}\,\psi^2 + (\lambda x - \gamma)\,\psi\right),
+\qquad \psi > 0. \tag{13}
+$$
+
+Integrating $1/\psi$ against (13) with $t = \sqrt{\lambda B_0}\,\psi$ gives, for $q > 1$ and $x \ge 1$:
+
+$$
+E[Z_{x+1} \mid H_x] = E[M \mid H_x]
+= \sqrt{\lambda B_0}\,\frac{J(q - 1, a_x)}{J(q, a_x)}
+= \frac{\sqrt{\lambda B_0}}{q - 1}\,\frac{D_{-(q - 1)}(-a_x)}{D_{-q}(-a_x)}, \tag{14}
+$$
+
+reducing smoothly to $E[M] = \frac{\gamma}{q - 1}$ when $x = 0$.
+
+## 2.3 Incorporating Time-Varying and Static Covariates
+
+Pairing the covariate likelihood (8) with the Gamma prior (11) replaces $(B_0, A_0, K_0) \mapsto (B, A, K)$, with $a_x = (\lambda x - \gamma)/\sqrt{\lambda B}$:
+
+- **Marginal log-likelihood:**
+  $$
+  \ell_{\text{IG-Gamma}}
+  = \frac{x}{2}\bigl(\log\lambda - \log(2\pi)\bigr)
+    - \frac{3}{2}S_{\log z} + \frac{1}{2}S_\eta
+    + q\log\gamma - \log\Gamma(q)
+    - \frac{q}{2}\log(\lambda B)
+    - \frac{\lambda}{2}A + \log J(q, a_x). \tag{15}
+  $$
+  *(For $a_x \ge 0$, $-\frac{\lambda}{2}A + \frac{1}{2}a_x^2 = -\frac{\lambda}{2}(A - x^2/B) - \frac{\gamma(2\lambda x - \gamma)}{2\lambda B} \le 0$.)*
+- **Conditional expected value given history $H_x$ and covariates $w_{x+1}$ ($q > 1$):**
+  $$
+  E[M \mid H_x] = \sqrt{\lambda B}\,\frac{J(q - 1, a_x)}{J(q, a_x)}, \qquad
+  E[Z_{x+1} \mid H_x, w_{x+1}] = e^{\eta_{x+1}}\,E[M \mid H_x] = e^{\eta_{x+1}}\,\frac{\sqrt{\lambda B}}{q - 1}\,\frac{D_{-(q - 1)}(-a_x)}{D_{-q}(-a_x)}, \tag{16}
+  $$
+  reducing to $E[Z_1 \mid w_1] = e^{\eta_1}\frac{\gamma}{q - 1}$ for a new subject ($x = 0$). For any $k < q$, $E[M^k \mid H_x] = (\lambda B)^{k/2}\,J(q - k, a_x)/J(q, a_x)$, giving finite $\operatorname{Var}(M \mid H_x)$ for $q > 2$ and finite $\operatorname{Var}(Z_{x+1} \mid H_x, w_{x+1})$ for $q > 3$.
+- **Scale identifiability & standardization:** Shifting $\eta_j' = \eta_j + c$ leaves (7) and (11) invariant under $\psi' = e^c\psi$, $\lambda' = e^{-c}\lambda$, $q' = q$, $\gamma' = e^{-c}\gamma$. Under internal standardization ($\eta_j = \eta_j' + s$), the back-transform is $\beta = \beta_s/\text{scl}$, $\log\lambda = \log\lambda' - s$, $\log q = \log q'$, $\log\gamma = \log\gamma' - s$.
+
+---
+
+# 3. Observed vs. Fitted Diagnostic Distributions
+
+Evaluating model fit visually is most informative at **two complementary levels**:
+
+1. **Observation-level outcome ($Z_j$):** Setting $x = 1$, $B = z e^{-\eta_j}$, and $A = z^{-1} e^{\eta_j}$ in (9) or (15) and averaging over observed covariate rows yields the **exact** fitted marginal density $\bar{f}_Z(z)$ — requiring **no approximation** even with time-varying covariates (`IGcov_plot_obs()`).
+2. **Subject-average outcome ($\bar{Z} = \frac{1}{x}\sum_{j=1}^{x} Z_j$):**
+   - *No covariates or static covariates ($\eta_1 = \dots = \eta_x = \eta$):* From the IG cumulant generating function $K_{Z_j}(t) = \frac{\lambda_j}{\mu_j}\bigl(1 - \sqrt{1 - (2\mu_j^2/\lambda_j)t}\bigr)$, the ratio $\mu_j^2/\lambda_j = e^{\eta_j}/(\lambda\psi^2)$ is constant across $j$, so $\bar{Z} \mid \psi \sim \operatorname{IG}(e^\eta/\psi,\; x\lambda e^\eta)$ is **exact**.
+   - *Time-varying covariates:* Because $\mu_j^2/\lambda_j$ varies across $j$, $\sum Z_j$ is not exact IG. Matching the exact conditional mean $E[\bar{Z} \mid \psi] = (a_1/x)/\psi$ and variance $\operatorname{Var}(\bar{Z} \mid \psi) = (a_2/x^2)/(\lambda\psi^3)$ (where $a_1 = \sum e^{\eta_j}$ and $a_2 = \sum e^{2\eta_j}$) cancels $\psi^3$ identically and yields $\bar{Z} \mid \psi \approx \operatorname{IG}(e^{\tilde{\eta}}/\psi,\; \tilde{\lambda}_{\text{eff}} e^{\tilde{\eta}})$ with $e^{\tilde{\eta}} = a_1/x$ and $\tilde{\lambda}_{\text{eff}} = \lambda\,a_1^2/a_2$ (collapsing identically to the exact formula when covariates are constant). Integrating out $\psi$ uses the 1-observation marginal density directly (`IGcov_plot_avg()`).
+
+---
+
+# 4. Summary Comparison
+
+| Quantity | **`IG-SBTN2`** *(default conjugate)* | **`IG-SBTN3`** | **`IG-Gamma`** *(package default)* |
+|---|---|---|---|
+| **Outcome level** | $Z_j \mid \psi \sim \operatorname{IG}(e^{\eta_j}/\psi,\; \lambda e^{\eta_j})$ | Same | Same |
+| **Mixing prior on $\psi$** | $\frac{\psi^2}{\sqrt{2\pi}\,\tau_0^3\,h_2(a_0)}\,e^{-(\psi-\mu_0)^2/(2\tau_0^2)}$ | $\frac{\psi^3}{\sqrt{2\pi}\,\tau_0^4\,h_3(a_0)}\,e^{-(\psi-\mu_0)^2/(2\tau_0^2)}$ | $\frac{\gamma^q}{\Gamma(q)}\,\psi^{q-1} e^{-\gamma\psi}$ |
+| **Baseline parameters** | $(\lambda, \mu_0, \tau_0)$ | $(\lambda, \mu_0, \tau_0)$ | $(\lambda, q, \gamma)$ |
+| **Strictly conjugate?** | Yes | Yes | No (generalized SBTN posterior, $r = q - 1$) |
+| **Finite moments** | $E[M],\;\operatorname{Var}(M)$ | $E[M],\;\operatorname{Var}(M),\;\operatorname{Var}(Z)$ | $q > 1,\; q > 2,\; q > 3$ respectively |
+| **Marginal LL special fn** | `pnorm`, `dnorm` via $h_2(a)$ | `pnorm`, `dnorm` via $h_3(a)$ | $D_{-q}$ via $J(q, a)$ |
+| **Conditional baseline mean $E[M \mid H_x]$** | $\frac{1}{\tau_x}\,\frac{h_1(a_x)}{h_2(a_x)}$ | $\frac{1}{\tau_x}\,\frac{h_2(a_x)}{h_3(a_x)}$ | $\sqrt{\lambda B}\,\frac{J(q - 1, a_x)}{J(q, a_x)}$ ($q > 1$) |
+| **Conditional expected value $E[Z_{x+1} \mid H_x, w_{x+1}]$** | $e^{\eta_{x+1}}\,E[M \mid H_x]$ | $e^{\eta_{x+1}}\,E[M \mid H_x]$ | $e^{\eta_{x+1}}\,E[M \mid H_x]$ |
+
+---
+
+# 5. Worked Example in R
 
 We illustrate on the bundled `ig_data_sample` dataset (300 subjects, time-varying covariate `x_tvc`, and static factors `group` and `segment`):
+
+## Fitting `IG-Gamma` and `IG-SBTN2`
 
 ```{r fit-models}
 fit_gam  <- IGcov_MLE(Value ~ x_tvc + group + segment,
@@ -75,14 +402,9 @@ IGcov_expected_value(fit_gam, newdata = future[1:3, ], history = NULL)
 
 ## Diagnostic Plots
 
-**InvGaussCov** provides three diagnostic plots:
-
-1. `IGcov_plot_mixing()` — the fitted heterogeneity distribution on $M = 1/\psi$ (or $\psi$).
-2. `IGcov_plot_obs()` — observed vs. fitted **observation-level** density (exact even with time-varying covariates).
-3. `IGcov_plot_avg()` — observed vs. fitted **subject-average** density (exact for no/static covariates, IG moment-matched for time-varying covariates).
-
-```{r plots, fig.height = 3.8}
+```{r plots, fig.height = 4.0}
 IGcov_plot_mixing(fit_gam, scale = "mean")
 IGcov_plot_obs(fit_gam, ig_data_sample)
+IGcov_plot_obs(fit_gam, ig_data_sample, log_scale = TRUE)
 IGcov_plot_avg(fit_gam, ig_data_sample)
 ```
