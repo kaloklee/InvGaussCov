@@ -534,13 +534,63 @@ knitr::kable(hold_tab, row.names = FALSE,
 ```{r plots, fig.height = 4.0}
 IGcov_plot_mixing(fit_gam, scale = "mean")
 IGcov_plot_obs(fit_gam, ig_data_sample)
-IGcov_plot_obs(fit_gam, ig_data_sample, log_scale = TRUE)
 ```
 
-Overlaying the subject-average outcome densities from **`IG-Gamma`**, **`IG-SBTN2`**, and **`Gamma-Gamma`** against the observed kernel density illustrates how clearly the diagnostic curves distinguish Inverse-Gaussian from Gamma outcomes:
+Where Inverse-Gaussian and Gamma outcomes separate most clearly is at the **observation level**—especially on the **log scale**, which highlights both the sharp left tail ($z \to 0^+$) and the heavy right tail. Below we overlay the exact marginal log-outcome densities from **`IG-Gamma`**, **`IG-SBTN2`**, and **`Gamma-Gamma`** against a histogram and kernel density of `log(Value)`:
+
+```{r plot-obs-overlay, fig.height = 4.2}
+tf <- tempfile(fileext = ".pdf")
+grDevices::pdf(tf)
+po_gam  <- IGcov_plot_obs(fit_gam,  ig_data_sample, log_scale = TRUE)
+po_sbtn <- IGcov_plot_obs(fit_sbtn, ig_data_sample, log_scale = TRUE)
+grDevices::dev.off()
+unlink(tf)
+
+u_grid <- po_gam$grid
+z_grid <- exp(u_grid)
+lz     <- log(ig_data_sample$Value)
+
+if (has_gg) {
+  # Exact Gamma-Gamma marginal density on log(z) scale, averaged over covariates
+  p_g <- unname(fit_gg$par[1]); q_g <- unname(fit_gg$par[2]); g_g <- unname(fit_gg$par[3])
+  b_g <- fit_gg$par[-(1:3)]
+  X_g <- model.matrix(fit_gg$terms, model.frame(fit_gg$terms, ig_data_sample, xlev = fit_gg$xlevels))
+  ee_g <- exp(c(X_g[, -1, drop = FALSE] %*% b_g))
+  log_c_gg <- lgamma(p_g + q_g) - lgamma(p_g) - lgamma(q_g) + q_g * log(g_g)
+  po_gg_fit <- vapply(z_grid, function(zz) {
+    mean(exp(log_c_gg + p_g * (log(zz) - log(ee_g)) -
+             (p_g + q_g) * log(g_g + zz / ee_g)))
+  }, numeric(1))
+}
+
+h_lz <- hist(lz, breaks = 30, plot = FALSE)
+ymax_obs <- max(h_lz$density, po_gam$observed, po_gam$fitted, po_sbtn$fitted,
+                if (has_gg) po_gg_fit else 0, na.rm = TRUE) * 1.10
+
+hist(lz, breaks = 30, freq = FALSE, col = "grey92", border = "grey80",
+     xlim = range(u_grid), ylim = c(0, ymax_obs),
+     xlab = "log(Value)", ylab = "Density of log-outcome",
+     main = "Observation-Level log(Value): Observed vs. Fitted")
+lines(u_grid,       po_gam$observed, col = "grey35",  lwd = 2.0)
+lines(u_grid,       po_gam$fitted,   col = "#C0392B", lwd = 2.2, lty = 2)
+lines(po_sbtn$grid, po_sbtn$fitted,  col = "#1E8449", lwd = 2.2, lty = 3)
+if (has_gg) {
+  lines(u_grid, po_gg_fit, col = "#1B4F72", lwd = 2.2, lty = 1)
+  legend("topright", bty = "n",
+         legend = c("Observed (KDE)", "IG-Gamma", "IG-SBTN2", "Gamma-Gamma"),
+         col = c("grey35", "#C0392B", "#1E8449", "#1B4F72"),
+         lwd = c(2.0, 2.2, 2.2, 2.2), lty = c(1, 2, 3, 1))
+} else {
+  legend("topright", bty = "n",
+         legend = c("Observed (KDE)", "IG-Gamma", "IG-SBTN2"),
+         col = c("grey35", "#C0392B", "#1E8449"),
+         lwd = c(2.0, 2.2, 2.2), lty = c(1, 2, 3))
+}
+```
+
+At the **subject-average level** ($\bar{Z}_i$), averaging across each subject's observations compresses much of the observation-level shape difference, leaving primarily the latent mean distribution $M_i$ (which is Inverse-Gamma in both `IG-Gamma` and `Gamma-Gamma`). Showing the histogram alongside the KDE also makes clear that with $N = 200$ subjects, a default Gaussian KDE slightly flattens the sharp peak near the mode:
 
 ```{r plot-avg-overlay, fig.height = 4.2}
-# Capture fitted curves invisibly and overlay all three models cleanly
 tf <- tempfile(fileext = ".pdf")
 grDevices::pdf(tf)
 pa_gam  <- IGcov_plot_avg(fit_gam,  ig_data_sample)
@@ -551,25 +601,30 @@ if (has_gg) {
 grDevices::dev.off()
 unlink(tf)
 
-ymax <- max(pa_gam$observed, pa_gam$fitted, pa_sbtn$fitted,
+z_bar <- tapply(ig_data_sample$Value, ig_data_sample$Id, mean)
+h_avg <- hist(z_bar[z_bar <= max(pa_gam$grid)], breaks = 25, plot = FALSE)
+ymax <- max(h_avg$density, pa_gam$observed, pa_gam$fitted, pa_sbtn$fitted,
             if (has_gg) pa_gg$fitted else 0, na.rm = TRUE) * 1.08
-plot(pa_gam$grid, pa_gam$observed, type = "l", lwd = 2.5, col = "grey35",
-     ylim = c(0, ymax),
+
+hist(z_bar[z_bar <= max(pa_gam$grid)], breaks = 25, freq = FALSE,
+     col = "grey92", border = "grey80",
+     xlim = range(pa_gam$grid), ylim = c(0, ymax),
      xlab = "Subject average outcome per observation", ylab = "Density",
-     main = "Observed vs. Fitted Subject-Average Outcome (ig_data_sample)")
-lines(pa_gam$grid,  pa_gam$fitted,  col = "#C0392B", lwd = 2.2, lty = 2)
-lines(pa_sbtn$grid, pa_sbtn$fitted, col = "#1E8449", lwd = 2.2, lty = 3)
+     main = "Subject-Average Outcome: Observed vs. Fitted")
+lines(pa_gam$grid,  pa_gam$observed, col = "grey35",  lwd = 2.0)
+lines(pa_gam$grid,  pa_gam$fitted,   col = "#C0392B", lwd = 2.2, lty = 2)
+lines(pa_sbtn$grid, pa_sbtn$fitted,  col = "#1E8449", lwd = 2.2, lty = 3)
 if (has_gg) {
   lines(pa_gg$grid, pa_gg$fitted, col = "#1B4F72", lwd = 2.2, lty = 1)
   legend("topright", bty = "n",
          legend = c("Observed (KDE)", "IG-Gamma", "IG-SBTN2", "Gamma-Gamma"),
          col = c("grey35", "#C0392B", "#1E8449", "#1B4F72"),
-         lwd = c(2.5, 2.2, 2.2, 2.2), lty = c(1, 2, 3, 1))
+         lwd = c(2.0, 2.2, 2.2, 2.2), lty = c(1, 2, 3, 1))
 } else {
   legend("topright", bty = "n",
          legend = c("Observed (KDE)", "IG-Gamma", "IG-SBTN2"),
          col = c("grey35", "#C0392B", "#1E8449"),
-         lwd = c(2.5, 2.2, 2.2), lty = c(1, 2, 3))
+         lwd = c(2.0, 2.2, 2.2), lty = c(1, 2, 3))
 }
 ```
 
