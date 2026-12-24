@@ -951,16 +951,38 @@ via
 <hr>
 </div>
 <div class="section level2">
-<h2 id="worked-example-in-r">5. Worked Example in R<a class="anchor" aria-label="anchor" href="#worked-example-in-r"></a>
+<h2 id="worked-example-in-r-benchmarking-against-gammagammacov">5. Worked Example in R: Benchmarking Against
+<code>GammaGammaCov</code><a class="anchor" aria-label="anchor" href="#worked-example-in-r-benchmarking-against-gammagammacov"></a>
 </h2>
+<p>Because the Gamma–Gamma model with covariates (implemented in the
+companion package <strong>GammaGammaCov</strong>) uses the exact same
+parameter count (three baseline parameters plus
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>)
+and the exact same
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>InvGamma</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>q</mi><mo>,</mo><mi>γ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\operatorname{InvGamma}(q, \gamma)</annotation></semantics></math>
+heterogeneity distribution on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>M</mi><mi>i</mi></msub><annotation encoding="application/x-tex">M_i</annotation></semantics></math>
+as <strong><code>IG-Gamma</code></strong>, it is the natural benchmark
+model for repeated positive outcomes. Comparing
+<strong><code>IG-Gamma</code></strong>,
+<strong><code>IG-SBTN2</code></strong>, and
+<strong><code>Gamma-Gamma</code></strong> on the same dataset isolates
+whether the outcome-level distribution is better described by an Inverse
+Gaussian or a Gamma.</p>
 <p>We illustrate on the bundled <code>ig_data_sample</code> dataset (300
-subjects, time-varying covariate <code>x_tvc</code>, and static factors
-<code>group</code> and <code>segment</code>):</p>
+subjects, 971 observations, time-varying covariate <code>x_tvc</code>,
+and static factors <code>group</code> and <code>segment</code>; true
+regression effects <code>x_tvc = -0.8</code>,
+<code>groupB = -0.3</code>, <code>segmentII = 0.3</code>,
+<code>segmentIII = -0.4</code>).</p>
 <div class="section level3">
-<h3 id="fitting-ig-gamma-and-ig-sbtn2">Fitting <code>IG-Gamma</code> and <code>IG-SBTN2</code><a class="anchor" aria-label="anchor" href="#fitting-ig-gamma-and-ig-sbtn2"></a>
+<h3 id="fitting-ig-gamma-ig-sbtn2-and-gamma-gamma">5.1 Fitting <code>IG-Gamma</code>, <code>IG-SBTN2</code>, and
+<code>Gamma-Gamma</code><a class="anchor" aria-label="anchor" href="#fitting-ig-gamma-ig-sbtn2-and-gamma-gamma"></a>
 </h3>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_gam</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="va">x_tvc</span> <span class="op">+</span> <span class="va">group</span> <span class="op">+</span> <span class="va">segment</span>,</span>
+<code class="sourceCode R"><span><span class="va">has_gg</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"GammaGammaCov"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">fit_gam</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="va">x_tvc</span> <span class="op">+</span> <span class="va">group</span> <span class="op">+</span> <span class="va">segment</span>,</span>
 <span>                      data <span class="op">=</span> <span class="va">ig_data_sample</span>, subject <span class="op">=</span> <span class="st">"Id"</span>, mixing <span class="op">=</span> <span class="st">"gamma"</span><span class="op">)</span></span>
 <span><span class="va">fit_sbtn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="va">x_tvc</span> <span class="op">+</span> <span class="va">group</span> <span class="op">+</span> <span class="va">segment</span>,</span>
 <span>                      data <span class="op">=</span> <span class="va">ig_data_sample</span>, subject <span class="op">=</span> <span class="st">"Id"</span>, mixing <span class="op">=</span> <span class="st">"sbtn2"</span><span class="op">)</span></span>
@@ -993,56 +1015,451 @@ subjects, time-varying covariate <code>x_tvc</code>, and static factors
 <span><span class="co">#&gt; Derived a_0 = mu_0 / tau_0: 0.1739 (SE = 0.6275)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Negative log-likelihood: 3914.3395</span></span>
+<span><span class="co">#&gt; Convergence code: 0</span></span>
+<span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">has_gg</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">fit_gg</span> <span class="op">&lt;-</span> <span class="fu">GammaGammaCov</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/GammaGammaCov/man/GGcov_MLE.html" class="external-link">GGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="va">x_tvc</span> <span class="op">+</span> <span class="va">group</span> <span class="op">+</span> <span class="va">segment</span>,</span>
+<span>                                     data <span class="op">=</span> <span class="va">ig_data_sample</span>, subject <span class="op">=</span> <span class="st">"Id"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">fit_gg</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="co">#&gt; Gamma-gamma model </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;                      Estimate Std. Error Lower 95% Upper 95%</span></span>
+<span><span class="co">#&gt; p (shape)              3.0710    0.15230    2.7860   3.38400</span></span>
+<span><span class="co">#&gt; q (mixture shape)      5.6940    0.69200    4.4870   7.22600</span></span>
+<span><span class="co">#&gt; gamma (mixture rate)  60.7700    9.68600   44.4700  83.05000</span></span>
+<span><span class="co">#&gt; x_tvc                 -1.1110    0.14890   -1.4030  -0.81940</span></span>
+<span><span class="co">#&gt; groupB                -0.3173    0.06439   -0.4435  -0.19110</span></span>
+<span><span class="co">#&gt; segmentII              0.3300    0.07635    0.1804   0.47970</span></span>
+<span><span class="co">#&gt; segmentIII            -0.2722    0.09199   -0.4525  -0.09185</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Negative log-likelihood: 3969.5353</span></span>
 <span><span class="co">#&gt; Convergence code: 0</span></span></code></pre></div>
-<p>Comparing AIC (both models have 7 parameters):</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">k</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">fit_gam</span><span class="op">$</span><span class="va">par</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>IG_Gamma_AIC <span class="op">=</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">fit_gam</span><span class="op">$</span><span class="va">value</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">k</span>,</span>
-<span>  IG_SBTN2_AIC <span class="op">=</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">fit_sbtn</span><span class="op">$</span><span class="va">value</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">k</span><span class="op">)</span></span>
-<span><span class="co">#&gt; IG_Gamma_AIC IG_SBTN2_AIC </span></span>
-<span><span class="co">#&gt;     7839.191     7842.679</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="conditional-expected-values-given-history">Conditional Expected Values Given History<a class="anchor" aria-label="anchor" href="#conditional-expected-values-given-history"></a>
+<h3 id="in-sample-fit-covariate-recovery-comparison">5.2 In-Sample Fit &amp; Covariate Recovery Comparison<a class="anchor" aria-label="anchor" href="#in-sample-fit-covariate-recovery-comparison"></a>
+</h3>
+<p>We also fit the nested null models (<code>Value ~ 1</code>) to
+compute the likelihood-ratio test (LRT) statistic for the four covariate
+parameters:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">null_gam</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="fl">1</span>, data <span class="op">=</span> <span class="va">ig_data_sample</span>, subject <span class="op">=</span> <span class="st">"Id"</span>, mixing <span class="op">=</span> <span class="st">"gamma"</span><span class="op">)</span></span>
+<span><span class="va">null_sbtn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="fl">1</span>, data <span class="op">=</span> <span class="va">ig_data_sample</span>, subject <span class="op">=</span> <span class="st">"Id"</span>, mixing <span class="op">=</span> <span class="st">"sbtn2"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">k</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">fit_gam</span><span class="op">$</span><span class="va">par</span><span class="op">)</span></span>
+<span><span class="va">n_obs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">ig_data_sample</span><span class="op">)</span></span>
+<span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">has_gg</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">null_gg</span> <span class="op">&lt;-</span> <span class="fu">GammaGammaCov</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/GammaGammaCov/man/GGcov_MLE.html" class="external-link">GGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="fl">1</span>, data <span class="op">=</span> <span class="va">ig_data_sample</span>, subject <span class="op">=</span> <span class="st">"Id"</span><span class="op">)</span></span>
+<span>  <span class="va">nll_vec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">fit_gam</span><span class="op">$</span><span class="va">value</span>, <span class="va">fit_sbtn</span><span class="op">$</span><span class="va">value</span>, <span class="va">fit_gg</span><span class="op">$</span><span class="va">value</span><span class="op">)</span></span>
+<span>  <span class="va">lrt_vec</span> <span class="op">&lt;-</span> <span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">null_gam</span><span class="op">$</span><span class="va">value</span> <span class="op">-</span> <span class="va">fit_gam</span><span class="op">$</span><span class="va">value</span>,</span>
+<span>                   <span class="va">null_sbtn</span><span class="op">$</span><span class="va">value</span> <span class="op">-</span> <span class="va">fit_sbtn</span><span class="op">$</span><span class="va">value</span>,</span>
+<span>                   <span class="va">null_gg</span><span class="op">$</span><span class="va">value</span> <span class="op">-</span> <span class="va">fit_gg</span><span class="op">$</span><span class="va">value</span><span class="op">)</span></span>
+<span>  <span class="va">fit_tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>    Model   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"IG-Gamma"</span>, <span class="st">"IG-SBTN2"</span>, <span class="st">"Gamma-Gamma"</span><span class="op">)</span>,</span>
+<span>    NLL     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">nll_vec</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    AIC     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="va">nll_vec</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">k</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    BIC     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="va">nll_vec</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">n_obs</span><span class="op">)</span> <span class="op">*</span> <span class="va">k</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    LRT_cov <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">lrt_vec</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
+<span>  <span class="va">nll_vec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">fit_gam</span><span class="op">$</span><span class="va">value</span>, <span class="va">fit_sbtn</span><span class="op">$</span><span class="va">value</span><span class="op">)</span></span>
+<span>  <span class="va">fit_tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>    Model   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"IG-Gamma"</span>, <span class="st">"IG-SBTN2"</span><span class="op">)</span>,</span>
+<span>    NLL     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">nll_vec</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    AIC     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="va">nll_vec</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">k</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    BIC     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="va">nll_vec</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">n_obs</span><span class="op">)</span> <span class="op">*</span> <span class="va">k</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    LRT_cov <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">null_gam</span><span class="op">$</span><span class="va">value</span> <span class="op">-</span> <span class="va">fit_gam</span><span class="op">$</span><span class="va">value</span>,</span>
+<span>                          <span class="va">null_sbtn</span><span class="op">$</span><span class="va">value</span> <span class="op">-</span> <span class="va">fit_sbtn</span><span class="op">$</span><span class="va">value</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">fit_tab</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>             caption <span class="op">=</span> <span class="st">"In-sample fit comparison on ig_data_sample (k = 7 parameters)."</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<caption>In-sample fit comparison on ig_data_sample (k = 7
+parameters).</caption>
+<thead><tr class="header">
+<th align="left">Model</th>
+<th align="right">NLL</th>
+<th align="right">AIC</th>
+<th align="right">BIC</th>
+<th align="right">LRT_cov</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">IG-Gamma</td>
+<td align="right">3912.60</td>
+<td align="right">7839.19</td>
+<td align="right">7873.34</td>
+<td align="right">172.79</td>
+</tr>
+<tr class="even">
+<td align="left">IG-SBTN2</td>
+<td align="right">3914.34</td>
+<td align="right">7842.68</td>
+<td align="right">7876.83</td>
+<td align="right">172.98</td>
+</tr>
+<tr class="odd">
+<td align="left">Gamma-Gamma</td>
+<td align="right">3969.54</td>
+<td align="right">7953.07</td>
+<td align="right">7987.22</td>
+<td align="right">112.21</td>
+</tr>
+</tbody>
+</table>
+<p>Comparing estimated regression coefficients
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>)
+across models against the true values used to simulate
+<code>ig_data_sample</code>:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">beta_true</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>x_tvc <span class="op">=</span> <span class="op">-</span><span class="fl">0.8</span>, groupB <span class="op">=</span> <span class="op">-</span><span class="fl">0.3</span>, segmentII <span class="op">=</span> <span class="fl">0.3</span>, segmentIII <span class="op">=</span> <span class="op">-</span><span class="fl">0.4</span><span class="op">)</span></span>
+<span><span class="va">beta_tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  True       <span class="op">=</span> <span class="va">beta_true</span>,</span>
+<span>  IG_Gamma   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit_gam</span><span class="op">$</span><span class="va">par</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">beta_true</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>  IG_SBTN2   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit_sbtn</span><span class="op">$</span><span class="va">par</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">beta_true</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">has_gg</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">beta_tab</span><span class="op">$</span><span class="va">Gamma_Gamma</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit_gg</span><span class="op">$</span><span class="va">par</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">beta_true</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">beta_tab</span>, caption <span class="op">=</span> <span class="st">"Estimated covariate coefficients vs. true DGP values."</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<caption>Estimated covariate coefficients vs. true DGP values.</caption>
+<thead><tr class="header">
+<th align="left"></th>
+<th align="right">True</th>
+<th align="right">IG_Gamma</th>
+<th align="right">IG_SBTN2</th>
+<th align="right">Gamma_Gamma</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">x_tvc</td>
+<td align="right">-0.8</td>
+<td align="right">-1.081</td>
+<td align="right">-1.077</td>
+<td align="right">-1.111</td>
+</tr>
+<tr class="even">
+<td align="left">groupB</td>
+<td align="right">-0.3</td>
+<td align="right">-0.348</td>
+<td align="right">-0.350</td>
+<td align="right">-0.317</td>
+</tr>
+<tr class="odd">
+<td align="left">segmentII</td>
+<td align="right">0.3</td>
+<td align="right">0.345</td>
+<td align="right">0.348</td>
+<td align="right">0.330</td>
+</tr>
+<tr class="even">
+<td align="left">segmentIII</td>
+<td align="right">-0.4</td>
+<td align="right">-0.371</td>
+<td align="right">-0.361</td>
+<td align="right">-0.272</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="conditional-expected-values-out-of-sample-holdout-comparison">5.3 Conditional Expected Values &amp; Out-of-Sample Holdout
+Comparison<a class="anchor" aria-label="anchor" href="#conditional-expected-values-out-of-sample-holdout-comparison"></a>
 </h3>
 <p><code><a href="../reference/IGcov_expected_value.html">IGcov_expected_value()</a></code> computes
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mrow><mo stretchy="true" form="prefix">[</mo><msub><mi>Z</mi><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>∣</mo><msub><mi>H</mi><mi>x</mi></msub><mo>,</mo><msub><mi>w</mi><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></msub><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><msup><mi>e</mi><mrow><msubsup><mi>w</mi><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow><mi>⊤</mi></msubsup><mi>β</mi></mrow></msup><mspace width="0.167em"></mspace><mi>E</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>M</mi><mo>∣</mo><msub><mi>H</mi><mi>x</mi></msub><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">E[Z_{x+1} \mid H_x, w_{x+1}] = e^{w_{x+1}^\top \beta}\, E[M \mid H_x]</annotation></semantics></math>:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mrow><mo stretchy="true" form="prefix">[</mo><msub><mi>Z</mi><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>∣</mo><msub><mi>H</mi><mi>x</mi></msub><mo>,</mo><msub><mi>w</mi><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></msub><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><msup><mi>e</mi><mrow><msubsup><mi>w</mi><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow><mi>⊤</mi></msubsup><mi>β</mi></mrow></msup><mspace width="0.167em"></mspace><mi>E</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>M</mi><mo>∣</mo><msub><mi>H</mi><mi>x</mi></msub><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">E[Z_{x+1} \mid H_x, w_{x+1}] = e^{w_{x+1}^\top \beta}\, E[M \mid H_x]</annotation></semantics></math>.
+Below we compare predictions for five subjects at
+<code>x_tvc = 0.1</code> (both conditioned on history and for a
+brand-new subject with <code>history = NULL</code>):</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">last_rows</span> <span class="op">&lt;-</span> <span class="va">ig_data_sample</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">ig_data_sample</span><span class="op">$</span><span class="va">Id</span>, fromLast <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="op">]</span></span>
 <span><span class="va">future</span> <span class="op">&lt;-</span> <span class="va">last_rows</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Id"</span>, <span class="st">"x_tvc"</span>, <span class="st">"group"</span>, <span class="st">"segment"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">future</span><span class="op">$</span><span class="va">x_tvc</span> <span class="op">&lt;-</span> <span class="fl">0.1</span></span>
 <span></span>
-<span><span class="fu"><a href="../reference/IGcov_expected_value.html">IGcov_expected_value</a></span><span class="op">(</span><span class="va">fit_gam</span>, newdata <span class="op">=</span> <span class="va">future</span>, history <span class="op">=</span> <span class="va">ig_data_sample</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   Id n_obs expected_value</span></span>
-<span><span class="co">#&gt; 1  2     6       33.31864</span></span>
-<span><span class="co">#&gt; 2  3     3       17.70671</span></span>
-<span><span class="co">#&gt; 3  4     3       15.82735</span></span>
-<span><span class="co">#&gt; 4  6     6       47.16500</span></span>
-<span><span class="co">#&gt; 5 16     6       39.03600</span></span></code></pre></div>
+<span><span class="va">ev_gam</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_expected_value.html">IGcov_expected_value</a></span><span class="op">(</span><span class="va">fit_gam</span>,  newdata <span class="op">=</span> <span class="va">future</span>, history <span class="op">=</span> <span class="va">ig_data_sample</span><span class="op">)</span></span>
+<span><span class="va">ev_sbtn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_expected_value.html">IGcov_expected_value</a></span><span class="op">(</span><span class="va">fit_sbtn</span>, newdata <span class="op">=</span> <span class="va">future</span>, history <span class="op">=</span> <span class="va">ig_data_sample</span><span class="op">)</span></span>
+<span><span class="va">pred_tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  Id       <span class="op">=</span> <span class="va">ev_gam</span><span class="op">$</span><span class="va">Id</span>,</span>
+<span>  n_obs    <span class="op">=</span> <span class="va">ev_gam</span><span class="op">$</span><span class="va">n_obs</span>,</span>
+<span>  IG_Gamma <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">ev_gam</span><span class="op">$</span><span class="va">expected_value</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  IG_SBTN2 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">ev_sbtn</span><span class="op">$</span><span class="va">expected_value</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">has_gg</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">ev_gg</span> <span class="op">&lt;-</span> <span class="fu">GammaGammaCov</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/GammaGammaCov/man/GGcov_expected_spend.html" class="external-link">GGcov_expected_spend</a></span><span class="op">(</span><span class="va">fit_gg</span>, newdata <span class="op">=</span> <span class="va">future</span>,</span>
+<span>                                               history <span class="op">=</span> <span class="va">ig_data_sample</span><span class="op">)</span></span>
+<span>  <span class="va">pred_tab</span><span class="op">$</span><span class="va">Gamma_Gamma</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">ev_gg</span><span class="op">$</span><span class="va">expected_spend</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">pred_tab</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>             caption <span class="op">=</span> <span class="st">"Posterior conditional expected values at x_tvc = 0.1."</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<caption>Posterior conditional expected values at x_tvc = 0.1.</caption>
+<thead><tr class="header">
+<th align="right">Id</th>
+<th align="right">n_obs</th>
+<th align="right">IG_Gamma</th>
+<th align="right">IG_SBTN2</th>
+<th align="right">Gamma_Gamma</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="right">2</td>
+<td align="right">6</td>
+<td align="right">33.32</td>
+<td align="right">32.78</td>
+<td align="right">31.63</td>
+</tr>
+<tr class="even">
+<td align="right">3</td>
+<td align="right">3</td>
+<td align="right">17.71</td>
+<td align="right">17.57</td>
+<td align="right">17.34</td>
+</tr>
+<tr class="odd">
+<td align="right">4</td>
+<td align="right">3</td>
+<td align="right">15.83</td>
+<td align="right">15.89</td>
+<td align="right">15.76</td>
+</tr>
+<tr class="even">
+<td align="right">6</td>
+<td align="right">6</td>
+<td align="right">47.17</td>
+<td align="right">47.75</td>
+<td align="right">46.25</td>
+</tr>
+<tr class="odd">
+<td align="right">16</td>
+<td align="right">6</td>
+<td align="right">39.04</td>
+<td align="right">38.75</td>
+<td align="right">37.50</td>
+</tr>
+</tbody>
+</table>
 <p>Passing <code>history = NULL</code> returns the prior baseline
 expectation for a new subject with no prior observations:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/IGcov_expected_value.html">IGcov_expected_value</a></span><span class="op">(</span><span class="va">fit_gam</span>, newdata <span class="op">=</span> <span class="va">future</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="op">]</span>, history <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   Id n_obs expected_value</span></span>
 <span><span class="co">#&gt; 1  2     0       37.01680</span></span>
 <span><span class="co">#&gt; 2  3     0       18.05011</span></span>
 <span><span class="co">#&gt; 3  4     0       26.14701</span></span></code></pre></div>
+<p>Next, we run an <strong>out-of-sample holdout comparison</strong> by
+holding out the last observation of every subject with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\ge 2</annotation></semantics></math>
+observations, re-fitting each model on the remaining training history,
+and scoring holdout predictive log-likelihood, RMSE, and MAE:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tx_n</span>     <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">ig_data_sample</span><span class="op">$</span><span class="va">Value</span>, <span class="va">ig_data_sample</span><span class="op">$</span><span class="va">Id</span>, FUN <span class="op">=</span> <span class="va">length</span><span class="op">)</span></span>
+<span><span class="va">hold_idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">ig_data_sample</span><span class="op">$</span><span class="va">Id</span>, fromLast <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">tx_n</span> <span class="op">&gt;=</span> <span class="fl">2L</span><span class="op">)</span></span>
+<span><span class="va">train_df</span> <span class="op">&lt;-</span> <span class="va">ig_data_sample</span><span class="op">[</span><span class="op">-</span><span class="va">hold_idx</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
+<span><span class="va">test_df</span>  <span class="op">&lt;-</span> <span class="va">ig_data_sample</span><span class="op">[</span><span class="va">hold_idx</span>,  , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
+<span></span>
+<span><span class="va">tr_gam</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="va">x_tvc</span> <span class="op">+</span> <span class="va">group</span> <span class="op">+</span> <span class="va">segment</span>, data <span class="op">=</span> <span class="va">train_df</span>,</span>
+<span>                     subject <span class="op">=</span> <span class="st">"Id"</span>, mixing <span class="op">=</span> <span class="st">"gamma"</span><span class="op">)</span></span>
+<span><span class="va">tr_sbtn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="va">x_tvc</span> <span class="op">+</span> <span class="va">group</span> <span class="op">+</span> <span class="va">segment</span>, data <span class="op">=</span> <span class="va">train_df</span>,</span>
+<span>                     subject <span class="op">=</span> <span class="st">"Id"</span>, mixing <span class="op">=</span> <span class="st">"sbtn2"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">p_gam</span>   <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_expected_value.html">IGcov_expected_value</a></span><span class="op">(</span><span class="va">tr_gam</span>,  <span class="va">test_df</span>, <span class="va">train_df</span><span class="op">)</span><span class="op">$</span><span class="va">expected_value</span></span>
+<span><span class="va">p_sbtn</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_expected_value.html">IGcov_expected_value</a></span><span class="op">(</span><span class="va">tr_sbtn</span>, <span class="va">test_df</span>, <span class="va">train_df</span><span class="op">)</span><span class="op">$</span><span class="va">expected_value</span></span>
+<span><span class="va">ll_gam</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="../reference/IGcov_log_pred_density.html">IGcov_log_pred_density</a></span><span class="op">(</span><span class="va">tr_gam</span>,  <span class="va">test_df</span>, <span class="va">train_df</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">ll_sbtn</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="../reference/IGcov_log_pred_density.html">IGcov_log_pred_density</a></span><span class="op">(</span><span class="va">tr_sbtn</span>, <span class="va">test_df</span>, <span class="va">train_df</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">has_gg</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">tr_gg</span> <span class="op">&lt;-</span> <span class="fu">GammaGammaCov</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/GammaGammaCov/man/GGcov_MLE.html" class="external-link">GGcov_MLE</a></span><span class="op">(</span><span class="va">Value</span> <span class="op">~</span> <span class="va">x_tvc</span> <span class="op">+</span> <span class="va">group</span> <span class="op">+</span> <span class="va">segment</span>,</span>
+<span>                                    data <span class="op">=</span> <span class="va">train_df</span>, subject <span class="op">=</span> <span class="st">"Id"</span><span class="op">)</span></span>
+<span>  <span class="va">p_gg</span>  <span class="op">&lt;-</span> <span class="fu">GammaGammaCov</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/GammaGammaCov/man/GGcov_expected_spend.html" class="external-link">GGcov_expected_spend</a></span><span class="op">(</span><span class="va">tr_gg</span>, <span class="va">test_df</span>, <span class="va">train_df</span><span class="op">)</span><span class="op">$</span><span class="va">expected_spend</span></span>
+<span></span>
+<span>  <span class="co"># Exact Gamma-Gamma posterior predictive log-density on test_df</span></span>
+<span>  <span class="va">p_p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">tr_gg</span><span class="op">$</span><span class="va">par</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span>; <span class="va">q_p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">tr_gg</span><span class="op">$</span><span class="va">par</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span><span class="op">)</span>; <span class="va">g_p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">tr_gg</span><span class="op">$</span><span class="va">par</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span><span class="op">)</span></span>
+<span>  <span class="va">b_p</span> <span class="op">&lt;-</span> <span class="va">tr_gg</span><span class="op">$</span><span class="va">par</span><span class="op">[</span><span class="op">-</span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span><span class="op">]</span></span>
+<span>  <span class="va">eta_tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix</a></span><span class="op">(</span><span class="va">tr_gg</span><span class="op">$</span><span class="va">terms</span>, <span class="fu"><a href="https://rdrr.io/r/stats/model.frame.html" class="external-link">model.frame</a></span><span class="op">(</span><span class="va">tr_gg</span><span class="op">$</span><span class="va">terms</span>, <span class="va">train_df</span>, xlev <span class="op">=</span> <span class="va">tr_gg</span><span class="op">$</span><span class="va">xlevels</span><span class="op">)</span><span class="op">)</span><span class="op">[</span>, <span class="op">-</span><span class="fl">1</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="va">b_p</span><span class="op">)</span></span>
+<span>  <span class="va">eta_te</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix</a></span><span class="op">(</span><span class="va">tr_gg</span><span class="op">$</span><span class="va">terms</span>, <span class="fu"><a href="https://rdrr.io/r/stats/model.frame.html" class="external-link">model.frame</a></span><span class="op">(</span><span class="va">tr_gg</span><span class="op">$</span><span class="va">terms</span>, <span class="va">test_df</span>,  xlev <span class="op">=</span> <span class="va">tr_gg</span><span class="op">$</span><span class="va">xlevels</span><span class="op">)</span><span class="op">)</span><span class="op">[</span>, <span class="op">-</span><span class="fl">1</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="va">b_p</span><span class="op">)</span></span>
+<span>  <span class="va">xh</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rowsum.html" class="external-link">rowsum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">train_df</span><span class="op">)</span><span class="op">)</span>, <span class="va">train_df</span><span class="op">$</span><span class="va">Id</span>, reorder <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>  <span class="va">Bh</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rowsum.html" class="external-link">rowsum</a></span><span class="op">(</span><span class="va">train_df</span><span class="op">$</span><span class="va">Value</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">eta_tr</span><span class="op">)</span>, <span class="va">train_df</span><span class="op">$</span><span class="va">Id</span>, reorder <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>  <span class="va">pos</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">test_df</span><span class="op">$</span><span class="va">Id</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">xh</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">q_post</span> <span class="op">&lt;-</span> <span class="va">p_p</span> <span class="op">*</span> <span class="va">xh</span><span class="op">[</span><span class="va">pos</span>, <span class="fl">1</span><span class="op">]</span> <span class="op">+</span> <span class="va">q_p</span></span>
+<span>  <span class="va">g_post</span> <span class="op">&lt;-</span> <span class="va">g_p</span> <span class="op">+</span> <span class="va">Bh</span><span class="op">[</span><span class="va">pos</span>, <span class="fl">1</span><span class="op">]</span></span>
+<span>  <span class="va">zt</span> <span class="op">&lt;-</span> <span class="va">test_df</span><span class="op">$</span><span class="va">Value</span></span>
+<span>  <span class="va">ll_gg</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="op">(</span><span class="va">p_p</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">zt</span><span class="op">)</span> <span class="op">-</span> <span class="va">p_p</span> <span class="op">*</span> <span class="va">eta_te</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">lgamma</a></span><span class="op">(</span><span class="va">p_p</span><span class="op">)</span> <span class="op">+</span></span>
+<span>               <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">lgamma</a></span><span class="op">(</span><span class="va">p_p</span> <span class="op">+</span> <span class="va">q_post</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">lgamma</a></span><span class="op">(</span><span class="va">q_post</span><span class="op">)</span> <span class="op">+</span></span>
+<span>               <span class="va">q_post</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">g_post</span><span class="op">)</span> <span class="op">-</span> <span class="op">(</span><span class="va">p_p</span> <span class="op">+</span> <span class="va">q_post</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">g_post</span> <span class="op">+</span> <span class="va">zt</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">eta_te</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span>  <span class="va">hold_tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>    Model       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"IG-Gamma"</span>, <span class="st">"IG-SBTN2"</span>, <span class="st">"Gamma-Gamma"</span><span class="op">)</span>,</span>
+<span>    Hold_PredLL <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">ll_gam</span>, <span class="va">ll_sbtn</span>, <span class="va">ll_gg</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    Hold_RMSE   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_gam</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                          <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_sbtn</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                          <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_gg</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    Hold_MAE    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_gam</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                          <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_sbtn</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                          <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_gg</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
+<span>  <span class="va">zt</span> <span class="op">&lt;-</span> <span class="va">test_df</span><span class="op">$</span><span class="va">Value</span></span>
+<span>  <span class="va">hold_tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>    Model       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"IG-Gamma"</span>, <span class="st">"IG-SBTN2"</span><span class="op">)</span>,</span>
+<span>    Hold_PredLL <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">ll_gam</span>, <span class="va">ll_sbtn</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    Hold_RMSE   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_gam</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                          <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_sbtn</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>    Hold_MAE    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_gam</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                          <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">zt</span> <span class="op">-</span> <span class="va">p_sbtn</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">hold_tab</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>             caption <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"Out-of-sample holdout evaluation (last observation of %d subjects)."</span>,</span>
+<span>                               <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">test_df</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<caption>Out-of-sample holdout evaluation (last observation of 263
+subjects).</caption>
+<thead><tr class="header">
+<th align="left">Model</th>
+<th align="right">Hold_PredLL</th>
+<th align="right">Hold_RMSE</th>
+<th align="right">Hold_MAE</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">IG-Gamma</td>
+<td align="right">-1048.91</td>
+<td align="right">27.12</td>
+<td align="right">15.41</td>
+</tr>
+<tr class="even">
+<td align="left">IG-SBTN2</td>
+<td align="right">-1050.00</td>
+<td align="right">27.68</td>
+<td align="right">15.86</td>
+</tr>
+<tr class="odd">
+<td align="left">Gamma-Gamma</td>
+<td align="right">-1063.53</td>
+<td align="right">29.94</td>
+<td align="right">15.79</td>
+</tr>
+</tbody>
+</table>
 </div>
 <div class="section level3">
-<h3 id="diagnostic-plots">Diagnostic Plots<a class="anchor" aria-label="anchor" href="#diagnostic-plots"></a>
+<h3 id="diagnostic-plots-visual-comparison">5.4 Diagnostic Plots &amp; Visual Comparison<a class="anchor" aria-label="anchor" href="#diagnostic-plots-visual-comparison"></a>
 </h3>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<p><strong>InvGaussCov</strong> provides three built-in diagnostic
+plots: <code><a href="../reference/IGcov_plot_mixing.html">IGcov_plot_mixing()</a></code>, <code><a href="../reference/IGcov_plot_obs.html">IGcov_plot_obs()</a></code>
+(exact at the observation level, on linear or log scale), and
+<code><a href="../reference/IGcov_plot_avg.html">IGcov_plot_avg()</a></code> (subject-average level).</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/IGcov_plot_mixing.html">IGcov_plot_mixing</a></span><span class="op">(</span><span class="va">fit_gam</span>, scale <span class="op">=</span> <span class="st">"mean"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="introduction_to_invgausscov_files/figure-html/plots-1.png" class="r-plt" alt="" width="624"></p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/IGcov_plot_obs.html">IGcov_plot_obs</a></span><span class="op">(</span><span class="va">fit_gam</span>, <span class="va">ig_data_sample</span><span class="op">)</span></span></code></pre></div>
 <p><img src="introduction_to_invgausscov_files/figure-html/plots-2.png" class="r-plt" alt="" width="624"></p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/IGcov_plot_obs.html">IGcov_plot_obs</a></span><span class="op">(</span><span class="va">fit_gam</span>, <span class="va">ig_data_sample</span>, log_scale <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><img src="introduction_to_invgausscov_files/figure-html/plots-3.png" class="r-plt" alt="" width="624"></p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/IGcov_plot_avg.html">IGcov_plot_avg</a></span><span class="op">(</span><span class="va">fit_gam</span>, <span class="va">ig_data_sample</span><span class="op">)</span></span></code></pre></div>
-<p><img src="introduction_to_invgausscov_files/figure-html/plots-4.png" class="r-plt" alt="" width="624"></p>
+<p>Overlaying the subject-average outcome densities from
+<strong><code>IG-Gamma</code></strong>,
+<strong><code>IG-SBTN2</code></strong>, and
+<strong><code>Gamma-Gamma</code></strong> against the observed kernel
+density illustrates how clearly the diagnostic curves distinguish
+Inverse-Gaussian from Gamma outcomes:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Capture fitted curves invisibly and overlay all three models cleanly</span></span>
+<span><span class="va">tf</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".pdf"</span><span class="op">)</span></span>
+<span><span class="fu">grDevices</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/grDevices/pdf.html" class="external-link">pdf</a></span><span class="op">(</span><span class="va">tf</span><span class="op">)</span></span>
+<span><span class="va">pa_gam</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_plot_avg.html">IGcov_plot_avg</a></span><span class="op">(</span><span class="va">fit_gam</span>,  <span class="va">ig_data_sample</span><span class="op">)</span></span>
+<span><span class="va">pa_sbtn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_plot_avg.html">IGcov_plot_avg</a></span><span class="op">(</span><span class="va">fit_sbtn</span>, <span class="va">ig_data_sample</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">has_gg</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">pa_gg</span> <span class="op">&lt;-</span> <span class="fu">GammaGammaCov</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/GammaGammaCov/man/GGcov_plot_avg_spend.html" class="external-link">GGcov_plot_avg_spend</a></span><span class="op">(</span><span class="va">fit_gg</span>, <span class="va">ig_data_sample</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu">grDevices</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/grDevices/dev.html" class="external-link">dev.off</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; agg_png </span></span>
+<span><span class="co">#&gt;       2</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">tf</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">ymax</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">pa_gam</span><span class="op">$</span><span class="va">observed</span>, <span class="va">pa_gam</span><span class="op">$</span><span class="va">fitted</span>, <span class="va">pa_sbtn</span><span class="op">$</span><span class="va">fitted</span>,</span>
+<span>            <span class="kw">if</span> <span class="op">(</span><span class="va">has_gg</span><span class="op">)</span> <span class="va">pa_gg</span><span class="op">$</span><span class="va">fitted</span> <span class="kw">else</span> <span class="fl">0</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">*</span> <span class="fl">1.08</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">pa_gam</span><span class="op">$</span><span class="va">grid</span>, <span class="va">pa_gam</span><span class="op">$</span><span class="va">observed</span>, type <span class="op">=</span> <span class="st">"l"</span>, lwd <span class="op">=</span> <span class="fl">2.5</span>, col <span class="op">=</span> <span class="st">"grey35"</span>,</span>
+<span>     ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">ymax</span><span class="op">)</span>,</span>
+<span>     xlab <span class="op">=</span> <span class="st">"Subject average outcome per observation"</span>, ylab <span class="op">=</span> <span class="st">"Density"</span>,</span>
+<span>     main <span class="op">=</span> <span class="st">"Observed vs. Fitted Subject-Average Outcome (ig_data_sample)"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/lines.html" class="external-link">lines</a></span><span class="op">(</span><span class="va">pa_gam</span><span class="op">$</span><span class="va">grid</span>,  <span class="va">pa_gam</span><span class="op">$</span><span class="va">fitted</span>,  col <span class="op">=</span> <span class="st">"#C0392B"</span>, lwd <span class="op">=</span> <span class="fl">2.2</span>, lty <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/lines.html" class="external-link">lines</a></span><span class="op">(</span><span class="va">pa_sbtn</span><span class="op">$</span><span class="va">grid</span>, <span class="va">pa_sbtn</span><span class="op">$</span><span class="va">fitted</span>, col <span class="op">=</span> <span class="st">"#1E8449"</span>, lwd <span class="op">=</span> <span class="fl">2.2</span>, lty <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">has_gg</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/lines.html" class="external-link">lines</a></span><span class="op">(</span><span class="va">pa_gg</span><span class="op">$</span><span class="va">grid</span>, <span class="va">pa_gg</span><span class="op">$</span><span class="va">fitted</span>, col <span class="op">=</span> <span class="st">"#1B4F72"</span>, lwd <span class="op">=</span> <span class="fl">2.2</span>, lty <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"topright"</span>, bty <span class="op">=</span> <span class="st">"n"</span>,</span>
+<span>         legend <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Observed (KDE)"</span>, <span class="st">"IG-Gamma"</span>, <span class="st">"IG-SBTN2"</span>, <span class="st">"Gamma-Gamma"</span><span class="op">)</span>,</span>
+<span>         col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"grey35"</span>, <span class="st">"#C0392B"</span>, <span class="st">"#1E8449"</span>, <span class="st">"#1B4F72"</span><span class="op">)</span>,</span>
+<span>         lwd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2.5</span>, <span class="fl">2.2</span>, <span class="fl">2.2</span>, <span class="fl">2.2</span><span class="op">)</span>, lty <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"topright"</span>, bty <span class="op">=</span> <span class="st">"n"</span>,</span>
+<span>         legend <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Observed (KDE)"</span>, <span class="st">"IG-Gamma"</span>, <span class="st">"IG-SBTN2"</span><span class="op">)</span>,</span>
+<span>         col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"grey35"</span>, <span class="st">"#C0392B"</span>, <span class="st">"#1E8449"</span><span class="op">)</span>,</span>
+<span>         lwd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2.5</span>, <span class="fl">2.2</span>, <span class="fl">2.2</span><span class="op">)</span>, lty <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<p><img src="introduction_to_invgausscov_files/figure-html/plot-avg-overlay-1.png" class="r-plt" alt="" width="624"></p>
+</div>
+<div class="section level3">
+<h3 id="reverse-benchmark-on-gammagamma-data-gammagammacovspend_data_sample">5.5 Reverse Benchmark on Gamma–Gamma Data
+(<code>GammaGammaCov::spend_data_sample</code>)<a class="anchor" aria-label="anchor" href="#reverse-benchmark-on-gammagamma-data-gammagammacovspend_data_sample"></a>
+</h3>
+<p>As a sanity check on model discrimination in the opposite direction,
+we compare all three models on
+<code><a href="https://rdrr.io/pkg/GammaGammaCov/man/spend_data.html" class="external-link">GammaGammaCov::spend_data_sample</a></code> (300 customers generated
+from the Gamma–Gamma model). As expected, <strong>Gamma–Gamma</strong>
+wins decisively by AIC on its own data-generating process, while
+<strong><code>IG-Gamma</code></strong> and
+<strong><code>IG-SBTN2</code></strong> still recover closely aligned
+covariate effects:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sd_s</span> <span class="op">&lt;-</span> <span class="fu">GammaGammaCov</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/pkg/GammaGammaCov/man/spend_data.html" class="external-link">spend_data_sample</a></span></span>
+<span><span class="va">rev_gg</span>   <span class="op">&lt;-</span> <span class="fu">GammaGammaCov</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/GammaGammaCov/man/GGcov_MLE.html" class="external-link">GGcov_MLE</a></span><span class="op">(</span><span class="va">Price</span> <span class="op">~</span> <span class="va">discount</span> <span class="op">+</span> <span class="va">gender</span> <span class="op">+</span> <span class="va">channel</span>,</span>
+<span>                                     data <span class="op">=</span> <span class="va">sd_s</span>, subject <span class="op">=</span> <span class="st">"Id"</span><span class="op">)</span></span>
+<span><span class="va">rev_gam</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Price</span> <span class="op">~</span> <span class="va">discount</span> <span class="op">+</span> <span class="va">gender</span> <span class="op">+</span> <span class="va">channel</span>,</span>
+<span>                      data <span class="op">=</span> <span class="va">sd_s</span>, subject <span class="op">=</span> <span class="st">"Id"</span>, mixing <span class="op">=</span> <span class="st">"gamma"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: The Hessian at the solution is not positive definite (or could not be</span></span>
+<span><span class="co">#&gt; inverted), so standard errors and confidence intervals are NA.</span></span>
+<span><span class="va">rev_sbtn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/IGcov_MLE.html">IGcov_MLE</a></span><span class="op">(</span><span class="va">Price</span> <span class="op">~</span> <span class="va">discount</span> <span class="op">+</span> <span class="va">gender</span> <span class="op">+</span> <span class="va">channel</span>,</span>
+<span>                      data <span class="op">=</span> <span class="va">sd_s</span>, subject <span class="op">=</span> <span class="st">"Id"</span>, mixing <span class="op">=</span> <span class="st">"sbtn2"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">k_rev</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">rev_gg</span><span class="op">$</span><span class="va">par</span><span class="op">)</span></span>
+<span><span class="va">rev_tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  Model <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Gamma-Gamma"</span>, <span class="st">"IG-Gamma"</span>, <span class="st">"IG-SBTN2"</span><span class="op">)</span>,</span>
+<span>  NLL   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">rev_gg</span><span class="op">$</span><span class="va">value</span>, <span class="va">rev_gam</span><span class="op">$</span><span class="va">value</span>, <span class="va">rev_sbtn</span><span class="op">$</span><span class="va">value</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  AIC   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">rev_gg</span><span class="op">$</span><span class="va">value</span>, <span class="va">rev_gam</span><span class="op">$</span><span class="va">value</span>, <span class="va">rev_sbtn</span><span class="op">$</span><span class="va">value</span><span class="op">)</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">k_rev</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">rev_tab</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>             caption <span class="op">=</span> <span class="st">"Reverse benchmark on GammaGammaCov::spend_data_sample (Gamma-Gamma DGP)."</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<caption>Reverse benchmark on GammaGammaCov::spend_data_sample
+(Gamma-Gamma DGP).</caption>
+<thead><tr class="header">
+<th align="left">Model</th>
+<th align="right">NLL</th>
+<th align="right">AIC</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Gamma-Gamma</td>
+<td align="right">3981.28</td>
+<td align="right">7976.57</td>
+</tr>
+<tr class="even">
+<td align="left">IG-Gamma</td>
+<td align="right">4064.27</td>
+<td align="right">8142.54</td>
+</tr>
+<tr class="odd">
+<td align="left">IG-SBTN2</td>
+<td align="right">4064.27</td>
+<td align="right">8142.54</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

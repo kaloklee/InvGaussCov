@@ -16,7 +16,7 @@ Encoding: UTF-8
 Language: en-US
 LazyData: true
 Imports: stats, graphics
-Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
+Suggests: GammaGammaCov, knitr, rmarkdown, testthat (>= 3.0.0)
 VignetteBuilder: knitr
 Depends:
     R (>= 3.5)

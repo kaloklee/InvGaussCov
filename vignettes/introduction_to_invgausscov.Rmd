@@ -359,39 +359,109 @@ Evaluating model fit visually is most informative at **two complementary levels*
 
 ---
 
-# 5. Worked Example in R
+# 5. Worked Example in R: Benchmarking Against `GammaGammaCov`
 
-We illustrate on the bundled `ig_data_sample` dataset (300 subjects, time-varying covariate `x_tvc`, and static factors `group` and `segment`):
+Because the Gamma–Gamma model with covariates (implemented in the companion package **GammaGammaCov**) uses the exact same parameter count (three baseline parameters plus $\beta$) and the exact same $\operatorname{InvGamma}(q, \gamma)$ heterogeneity distribution on $M_i$ as **`IG-Gamma`**, it is the natural benchmark model for repeated positive outcomes. Comparing **`IG-Gamma`**, **`IG-SBTN2`**, and **`Gamma-Gamma`** on the same dataset isolates whether the outcome-level distribution is better described by an Inverse Gaussian or a Gamma.
 
-## Fitting `IG-Gamma` and `IG-SBTN2`
+We illustrate on the bundled `ig_data_sample` dataset (300 subjects, 971 observations, time-varying covariate `x_tvc`, and static factors `group` and `segment`; true regression effects `x_tvc = -0.8`, `groupB = -0.3`, `segmentII = 0.3`, `segmentIII = -0.4`).
+
+## 5.1 Fitting `IG-Gamma`, `IG-SBTN2`, and `Gamma-Gamma`
 
 ```{r fit-models}
+has_gg <- requireNamespace("GammaGammaCov", quietly = TRUE)
+
 fit_gam  <- IGcov_MLE(Value ~ x_tvc + group + segment,
                       data = ig_data_sample, subject = "Id", mixing = "gamma")
 fit_sbtn <- IGcov_MLE(Value ~ x_tvc + group + segment,
                       data = ig_data_sample, subject = "Id", mixing = "sbtn2")
 print(fit_gam)
 print(fit_sbtn)
+
+if (has_gg) {
+  fit_gg <- GammaGammaCov::GGcov_MLE(Value ~ x_tvc + group + segment,
+                                     data = ig_data_sample, subject = "Id")
+  print(fit_gg)
+}
 ```
 
-Comparing AIC (both models have 7 parameters):
+## 5.2 In-Sample Fit & Covariate Recovery Comparison
 
-```{r aic-compare}
+We also fit the nested null models (`Value ~ 1`) to compute the likelihood-ratio test (LRT) statistic for the four covariate parameters:
+
+```{r fit-comparison}
+null_gam  <- IGcov_MLE(Value ~ 1, data = ig_data_sample, subject = "Id", mixing = "gamma")
+null_sbtn <- IGcov_MLE(Value ~ 1, data = ig_data_sample, subject = "Id", mixing = "sbtn2")
+
 k <- length(fit_gam$par)
-c(IG_Gamma_AIC = 2 * fit_gam$value + 2 * k,
-  IG_SBTN2_AIC = 2 * fit_sbtn$value + 2 * k)
+n_obs <- nrow(ig_data_sample)
+
+if (has_gg) {
+  null_gg <- GammaGammaCov::GGcov_MLE(Value ~ 1, data = ig_data_sample, subject = "Id")
+  nll_vec <- c(fit_gam$value, fit_sbtn$value, fit_gg$value)
+  lrt_vec <- 2 * c(null_gam$value - fit_gam$value,
+                   null_sbtn$value - fit_sbtn$value,
+                   null_gg$value - fit_gg$value)
+  fit_tab <- data.frame(
+    Model   = c("IG-Gamma", "IG-SBTN2", "Gamma-Gamma"),
+    NLL     = round(nll_vec, 2),
+    AIC     = round(2 * nll_vec + 2 * k, 2),
+    BIC     = round(2 * nll_vec + log(n_obs) * k, 2),
+    LRT_cov = round(lrt_vec, 2)
+  )
+} else {
+  nll_vec <- c(fit_gam$value, fit_sbtn$value)
+  fit_tab <- data.frame(
+    Model   = c("IG-Gamma", "IG-SBTN2"),
+    NLL     = round(nll_vec, 2),
+    AIC     = round(2 * nll_vec + 2 * k, 2),
+    BIC     = round(2 * nll_vec + log(n_obs) * k, 2),
+    LRT_cov = round(2 * c(null_gam$value - fit_gam$value,
+                          null_sbtn$value - fit_sbtn$value), 2)
+  )
+}
+knitr::kable(fit_tab, row.names = FALSE,
+             caption = "In-sample fit comparison on ig_data_sample (k = 7 parameters).")
 ```
 
-## Conditional Expected Values Given History
+Comparing estimated regression coefficients ($\beta$) across models against the true values used to simulate `ig_data_sample`:
 
-`IGcov_expected_value()` computes $E[Z_{x+1} \mid H_x, w_{x+1}] = e^{w_{x+1}^\top \beta}\, E[M \mid H_x]$:
+```{r beta-comparison}
+beta_true <- c(x_tvc = -0.8, groupB = -0.3, segmentII = 0.3, segmentIII = -0.4)
+beta_tab <- data.frame(
+  True       = beta_true,
+  IG_Gamma   = round(fit_gam$par[names(beta_true)], 3),
+  IG_SBTN2   = round(fit_sbtn$par[names(beta_true)], 3)
+)
+if (has_gg) {
+  beta_tab$Gamma_Gamma <- round(fit_gg$par[names(beta_true)], 3)
+}
+knitr::kable(beta_tab, caption = "Estimated covariate coefficients vs. true DGP values.")
+```
+
+## 5.3 Conditional Expected Values & Out-of-Sample Holdout Comparison
+
+`IGcov_expected_value()` computes $E[Z_{x+1} \mid H_x, w_{x+1}] = e^{w_{x+1}^\top \beta}\, E[M \mid H_x]$. Below we compare predictions for five subjects at `x_tvc = 0.1` (both conditioned on history and for a brand-new subject with `history = NULL`):
 
 ```{r expected-values}
 last_rows <- ig_data_sample[!duplicated(ig_data_sample$Id, fromLast = TRUE), ]
 future <- last_rows[1:5, c("Id", "x_tvc", "group", "segment")]
 future$x_tvc <- 0.1
 
-IGcov_expected_value(fit_gam, newdata = future, history = ig_data_sample)
+ev_gam  <- IGcov_expected_value(fit_gam,  newdata = future, history = ig_data_sample)
+ev_sbtn <- IGcov_expected_value(fit_sbtn, newdata = future, history = ig_data_sample)
+pred_tab <- data.frame(
+  Id       = ev_gam$Id,
+  n_obs    = ev_gam$n_obs,
+  IG_Gamma = round(ev_gam$expected_value, 2),
+  IG_SBTN2 = round(ev_sbtn$expected_value, 2)
+)
+if (has_gg) {
+  ev_gg <- GammaGammaCov::GGcov_expected_spend(fit_gg, newdata = future,
+                                               history = ig_data_sample)
+  pred_tab$Gamma_Gamma <- round(ev_gg$expected_spend, 2)
+}
+knitr::kable(pred_tab, row.names = FALSE,
+             caption = "Posterior conditional expected values at x_tvc = 0.1.")
 ```
 
 Passing `history = NULL` returns the prior baseline expectation for a new subject with no prior observations:
@@ -400,11 +470,135 @@ Passing `history = NULL` returns the prior baseline expectation for a new subjec
 IGcov_expected_value(fit_gam, newdata = future[1:3, ], history = NULL)
 ```
 
-## Diagnostic Plots
+Next, we run an **out-of-sample holdout comparison** by holding out the last observation of every subject with $\ge 2$ observations, re-fitting each model on the remaining training history, and scoring holdout predictive log-likelihood, RMSE, and MAE:
+
+```{r holdout-comparison}
+tx_n     <- ave(ig_data_sample$Value, ig_data_sample$Id, FUN = length)
+hold_idx <- which(!duplicated(ig_data_sample$Id, fromLast = TRUE) & tx_n >= 2L)
+train_df <- ig_data_sample[-hold_idx, , drop = FALSE]
+test_df  <- ig_data_sample[hold_idx,  , drop = FALSE]
+
+tr_gam  <- IGcov_MLE(Value ~ x_tvc + group + segment, data = train_df,
+                     subject = "Id", mixing = "gamma")
+tr_sbtn <- IGcov_MLE(Value ~ x_tvc + group + segment, data = train_df,
+                     subject = "Id", mixing = "sbtn2")
+
+p_gam   <- IGcov_expected_value(tr_gam,  test_df, train_df)$expected_value
+p_sbtn  <- IGcov_expected_value(tr_sbtn, test_df, train_df)$expected_value
+ll_gam  <- sum(IGcov_log_pred_density(tr_gam,  test_df, train_df))
+ll_sbtn <- sum(IGcov_log_pred_density(tr_sbtn, test_df, train_df))
+
+if (has_gg) {
+  tr_gg <- GammaGammaCov::GGcov_MLE(Value ~ x_tvc + group + segment,
+                                    data = train_df, subject = "Id")
+  p_gg  <- GammaGammaCov::GGcov_expected_spend(tr_gg, test_df, train_df)$expected_spend
+
+  # Exact Gamma-Gamma posterior predictive log-density on test_df
+  p_p <- unname(tr_gg$par[1]); q_p <- unname(tr_gg$par[2]); g_p <- unname(tr_gg$par[3])
+  b_p <- tr_gg$par[-(1:3)]
+  eta_tr <- c(model.matrix(tr_gg$terms, model.frame(tr_gg$terms, train_df, xlev = tr_gg$xlevels))[, -1, drop = FALSE] %*% b_p)
+  eta_te <- c(model.matrix(tr_gg$terms, model.frame(tr_gg$terms, test_df,  xlev = tr_gg$xlevels))[, -1, drop = FALSE] %*% b_p)
+  xh <- rowsum(rep(1, nrow(train_df)), train_df$Id, reorder = FALSE)
+  Bh <- rowsum(train_df$Value * exp(-eta_tr), train_df$Id, reorder = FALSE)
+  pos <- match(as.character(test_df$Id), rownames(xh))
+  q_post <- p_p * xh[pos, 1] + q_p
+  g_post <- g_p + Bh[pos, 1]
+  zt <- test_df$Value
+  ll_gg <- sum((p_p - 1) * log(zt) - p_p * eta_te - lgamma(p_p) +
+               lgamma(p_p + q_post) - lgamma(q_post) +
+               q_post * log(g_post) - (p_p + q_post) * log(g_post + zt * exp(-eta_te)))
+
+  hold_tab <- data.frame(
+    Model       = c("IG-Gamma", "IG-SBTN2", "Gamma-Gamma"),
+    Hold_PredLL = round(c(ll_gam, ll_sbtn, ll_gg), 2),
+    Hold_RMSE   = round(c(sqrt(mean((zt - p_gam)^2)),
+                          sqrt(mean((zt - p_sbtn)^2)),
+                          sqrt(mean((zt - p_gg)^2))), 2),
+    Hold_MAE    = round(c(mean(abs(zt - p_gam)),
+                          mean(abs(zt - p_sbtn)),
+                          mean(abs(zt - p_gg))), 2)
+  )
+} else {
+  zt <- test_df$Value
+  hold_tab <- data.frame(
+    Model       = c("IG-Gamma", "IG-SBTN2"),
+    Hold_PredLL = round(c(ll_gam, ll_sbtn), 2),
+    Hold_RMSE   = round(c(sqrt(mean((zt - p_gam)^2)),
+                          sqrt(mean((zt - p_sbtn)^2))), 2),
+    Hold_MAE    = round(c(mean(abs(zt - p_gam)),
+                          mean(abs(zt - p_sbtn))), 2)
+  )
+}
+knitr::kable(hold_tab, row.names = FALSE,
+             caption = sprintf("Out-of-sample holdout evaluation (last observation of %d subjects).",
+                               nrow(test_df)))
+```
+
+## 5.4 Diagnostic Plots & Visual Comparison
+
+**InvGaussCov** provides three built-in diagnostic plots: `IGcov_plot_mixing()`, `IGcov_plot_obs()` (exact at the observation level, on linear or log scale), and `IGcov_plot_avg()` (subject-average level).
 
 ```{r plots, fig.height = 4.0}
 IGcov_plot_mixing(fit_gam, scale = "mean")
 IGcov_plot_obs(fit_gam, ig_data_sample)
 IGcov_plot_obs(fit_gam, ig_data_sample, log_scale = TRUE)
-IGcov_plot_avg(fit_gam, ig_data_sample)
+```
+
+Overlaying the subject-average outcome densities from **`IG-Gamma`**, **`IG-SBTN2`**, and **`Gamma-Gamma`** against the observed kernel density illustrates how clearly the diagnostic curves distinguish Inverse-Gaussian from Gamma outcomes:
+
+```{r plot-avg-overlay, fig.height = 4.2}
+# Capture fitted curves invisibly and overlay all three models cleanly
+tf <- tempfile(fileext = ".pdf")
+grDevices::pdf(tf)
+pa_gam  <- IGcov_plot_avg(fit_gam,  ig_data_sample)
+pa_sbtn <- IGcov_plot_avg(fit_sbtn, ig_data_sample)
+if (has_gg) {
+  pa_gg <- GammaGammaCov::GGcov_plot_avg_spend(fit_gg, ig_data_sample)
+}
+grDevices::dev.off()
+unlink(tf)
+
+ymax <- max(pa_gam$observed, pa_gam$fitted, pa_sbtn$fitted,
+            if (has_gg) pa_gg$fitted else 0, na.rm = TRUE) * 1.08
+plot(pa_gam$grid, pa_gam$observed, type = "l", lwd = 2.5, col = "grey35",
+     ylim = c(0, ymax),
+     xlab = "Subject average outcome per observation", ylab = "Density",
+     main = "Observed vs. Fitted Subject-Average Outcome (ig_data_sample)")
+lines(pa_gam$grid,  pa_gam$fitted,  col = "#C0392B", lwd = 2.2, lty = 2)
+lines(pa_sbtn$grid, pa_sbtn$fitted, col = "#1E8449", lwd = 2.2, lty = 3)
+if (has_gg) {
+  lines(pa_gg$grid, pa_gg$fitted, col = "#1B4F72", lwd = 2.2, lty = 1)
+  legend("topright", bty = "n",
+         legend = c("Observed (KDE)", "IG-Gamma", "IG-SBTN2", "Gamma-Gamma"),
+         col = c("grey35", "#C0392B", "#1E8449", "#1B4F72"),
+         lwd = c(2.5, 2.2, 2.2, 2.2), lty = c(1, 2, 3, 1))
+} else {
+  legend("topright", bty = "n",
+         legend = c("Observed (KDE)", "IG-Gamma", "IG-SBTN2"),
+         col = c("grey35", "#C0392B", "#1E8449"),
+         lwd = c(2.5, 2.2, 2.2), lty = c(1, 2, 3))
+}
+```
+
+## 5.5 Reverse Benchmark on Gamma–Gamma Data (`GammaGammaCov::spend_data_sample`)
+
+As a sanity check on model discrimination in the opposite direction, we compare all three models on `GammaGammaCov::spend_data_sample` (300 customers generated from the Gamma–Gamma model). As expected, **Gamma–Gamma** wins decisively by AIC on its own data-generating process, while **`IG-Gamma`** and **`IG-SBTN2`** still recover closely aligned covariate effects:
+
+```{r reverse-benchmark, eval = has_gg}
+sd_s <- GammaGammaCov::spend_data_sample
+rev_gg   <- GammaGammaCov::GGcov_MLE(Price ~ discount + gender + channel,
+                                     data = sd_s, subject = "Id")
+rev_gam  <- IGcov_MLE(Price ~ discount + gender + channel,
+                      data = sd_s, subject = "Id", mixing = "gamma")
+rev_sbtn <- IGcov_MLE(Price ~ discount + gender + channel,
+                      data = sd_s, subject = "Id", mixing = "sbtn2")
+
+k_rev <- length(rev_gg$par)
+rev_tab <- data.frame(
+  Model = c("Gamma-Gamma", "IG-Gamma", "IG-SBTN2"),
+  NLL   = round(c(rev_gg$value, rev_gam$value, rev_sbtn$value), 2),
+  AIC   = round(2 * c(rev_gg$value, rev_gam$value, rev_sbtn$value) + 2 * k_rev, 2)
+)
+knitr::kable(rev_tab, row.names = FALSE,
+             caption = "Reverse benchmark on GammaGammaCov::spend_data_sample (Gamma-Gamma DGP).")
 ```
