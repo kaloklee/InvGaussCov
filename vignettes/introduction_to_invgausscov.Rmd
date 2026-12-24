@@ -241,14 +241,14 @@ A common misconception is that a **conjugate** prior is required to obtain a clo
 
 ### Two Classic Examples
 
-- **Normal likelihood + Laplace prior *(structural twin of `IG-Gamma`)*:** For $X \mid \theta \sim \mathcal{N}(\theta, \sigma^2)$ (quadratic kernel $e^{-(\theta - x)^2/(2\sigma^2)}$) and $\theta \sim \operatorname{Laplace}(0, b)$ (linear kernel $\frac{1}{2b} e^{-|\theta|/b}$), the posterior is **not Laplace** — it becomes a two-piece **truncated normal**. Splitting $\int_{-\infty}^{\infty} = \int_0^\infty + \int_{-\infty}^0$ and completing the square on each half gives a closed-form marginal density via $\Phi$:
+- **Normal likelihood + Laplace prior *(structural twin of `IG-Gamma`; see Johnstone & Silverman, 2004)*:** For $X \mid \theta \sim \mathcal{N}(\theta, \sigma^2)$ (quadratic kernel $e^{-(\theta - x)^2/(2\sigma^2)}$) and $\theta \sim \operatorname{Laplace}(0, b)$ (linear kernel $\frac{1}{2b} e^{-|\theta|/b}$), the posterior is **not Laplace** — it becomes a two-piece **truncated normal**. Splitting $\int_{-\infty}^{\infty} = \int_0^\infty + \int_{-\infty}^0$ and completing the square on each half gives a closed-form marginal density via $\Phi$:
   $$
   f(x) = \frac{e^{\sigma^2/(2b^2)}}{2b}\left[
     e^{-x/b}\,\Phi\!\left(\frac{x - \sigma^2/b}{\sigma}\right)
     + e^{x/b}\,\Phi\!\left(\frac{-x - \sigma^2/b}{\sigma}\right)
   \right].
   $$
-- **Exponential likelihood + Inverse-Gamma prior *(Generalized Inverse Gaussian)*:** For $T \mid \lambda \sim \operatorname{Exp}(\lambda)$ ($f(t \mid \lambda) = \lambda e^{-\lambda t}$) and $\lambda \sim \operatorname{InvGamma}(\alpha, \beta)$ ($g(\lambda) = \frac{\beta^\alpha}{\Gamma(\alpha)}\lambda^{-\alpha-1} e^{-\beta/\lambda}$), the posterior $\propto \lambda^{(1-\alpha)-1} e^{-t\lambda - \beta/\lambda}$ lands in the **Generalized Inverse Gaussian (GIG)** family, yet integrates in closed form via the modified Bessel function $K_\nu$:
+- **Exponential likelihood + Inverse-Gamma prior *(Generalized Inverse Gaussian; see Jørgensen, 1982)*:** For $T \mid \lambda \sim \operatorname{Exp}(\lambda)$ ($f(t \mid \lambda) = \lambda e^{-\lambda t}$) and $\lambda \sim \operatorname{InvGamma}(\alpha, \beta)$ ($g(\lambda) = \frac{\beta^\alpha}{\Gamma(\alpha)}\lambda^{-\alpha-1} e^{-\beta/\lambda}$), the posterior $\propto \lambda^{(1-\alpha)-1} e^{-t\lambda - \beta/\lambda}$ lands in the **Generalized Inverse Gaussian (GIG)** family, yet integrates in closed form via the modified Bessel function $K_\nu$:
   $$
   f(t) = \frac{2\beta^\alpha}{\Gamma(\alpha)}\left(\frac{\beta}{t}\right)^{(1-\alpha)/2} K_{1-\alpha}\!\left(2\sqrt{\beta t}\right).
   $$
@@ -257,7 +257,7 @@ A common misconception is that a **conjugate** prior is required to obtain a clo
 
 Consider the overarching 3-term exponential family on $\psi > 0$:
 $$\mathcal{F} = \left\{ \text{densities } \propto \psi^{r} \exp\!\left(-c_2 \psi^2 + c_1 \psi\right) \text{ on } (0, \infty) \right\}.$$
-`IG-SBTN2` starts inside $\mathcal{F}$ with fixed $r = 2$ and $c_2 = \frac{1}{2\tau_0^2} > 0$ (strictly conjugate). `IG-Gamma` starts on the boundary $c_2 = 0$ ($\psi \sim \operatorname{Gamma}(q, \gamma)$, kernel $\psi^{q-1} e^{-\gamma\psi}$). Multiplying by the IG likelihood turns $c_2$ from $0$ to $\frac{\lambda B}{2} > 0$, lifting the posterior out of Gamma and into $\mathcal{F}$, where the integral is still closed-form via the parabolic cylinder function $D_{-q}$.
+`IG-SBTN2` starts inside $\mathcal{F}$ with fixed $r = 2$ and $c_2 = \frac{1}{2\tau_0^2} > 0$ (strictly conjugate). `IG-Gamma` starts on the boundary $c_2 = 0$ ($\psi \sim \operatorname{Gamma}(q, \gamma)$, kernel $\psi^{q-1} e^{-\gamma\psi}$). Multiplying by the IG likelihood turns $c_2$ from $0$ to $\frac{\lambda B}{2} > 0$, lifting the posterior out of Gamma and into $\mathcal{F}$, where the integral is still closed-form via the parabolic cylinder function $D_{-q}$ (Gradshteyn & Ryzhik, 2014, §3.462; NIST DLMF, §12.5).
 
 ## 2.2 No-Covariate Core
 
@@ -648,3 +648,12 @@ rev_tab <- data.frame(
 knitr::kable(rev_tab, row.names = FALSE,
              caption = "Reverse benchmark on GammaGammaCov::spend_data_sample (all models have the same number of parameters; lower NLL is better).")
 ```
+
+---
+
+# References
+
+- Gradshteyn, I. S., & Ryzhik, I. M. (2014). *Table of Integrals, Series, and Products* (8th ed., D. Zwillinger & V. Moll, Eds.). Academic Press. (§3.462: integral representation of parabolic cylinder functions.)
+- Johnstone, I. M., & Silverman, B. W. (2004). Needles and straw in haystacks: Empirical Bayes estimates of possibly sparse sequences. *The Annals of Statistics*, 32(4), 1594–1649.
+- Jørgensen, B. (1982). *Statistical Properties of the Generalized Inverse Gaussian Distribution*. Lecture Notes in Statistics, Vol. 9. Springer-Verlag.
+- NIST Digital Library of Mathematical Functions (DLMF). Release 1.2, §12.5 (*Parabolic Cylinder Functions: Integral Representations*). https://dlmf.nist.gov/12.5

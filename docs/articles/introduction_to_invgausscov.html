@@ -571,7 +571,8 @@ still has a known normalizing integral.</li>
 <ul>
 <li>
 <strong>Normal likelihood + Laplace prior <em>(structural twin of
-<code>IG-Gamma</code>)</em>:</strong> For
+<code>IG-Gamma</code>; see Johnstone &amp; Silverman,
+2004)</em>:</strong> For
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>∣</mo><mi>θ</mi><mo>∼</mo><mi>𝒩</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>θ</mi><mo>,</mo><msup><mi>σ</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X \mid \theta \sim \mathcal{N}(\theta, \sigma^2)</annotation></semantics></math>
 (quadratic kernel
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><mrow><mi>−</mi><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>θ</mi><mo>−</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mi>/</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow></msup><annotation encoding="application/x-tex">e^{-(\theta - x)^2/(2\sigma^2)}</annotation></semantics></math>)
@@ -594,7 +595,8 @@ f(x) = \frac{e^{\sigma^2/(2b^2)}}{2b}\left[
 </li>
 <li>
 <strong>Exponential likelihood + Inverse-Gamma prior
-<em>(Generalized Inverse Gaussian)</em>:</strong> For
+<em>(Generalized Inverse Gaussian; see Jørgensen, 1982)</em>:</strong>
+For
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>∣</mo><mi>λ</mi><mo>∼</mo><mo>Exp</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>λ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">T \mid \lambda \sim \operatorname{Exp}(\lambda)</annotation></semantics></math>
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>t</mi><mo>∣</mo><mi>λ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>λ</mi><msup><mi>e</mi><mrow><mi>−</mi><mi>λ</mi><mi>t</mi></mrow></msup></mrow><annotation encoding="application/x-tex">f(t \mid \lambda) = \lambda e^{-\lambda t}</annotation></semantics></math>)
 and
@@ -637,7 +639,8 @@ lifting the posterior out of Gamma and into
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ℱ</mi><annotation encoding="application/x-tex">\mathcal{F}</annotation></semantics></math>,
 where the integral is still closed-form via the parabolic cylinder
 function
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>D</mi><mrow><mi>−</mi><mi>q</mi></mrow></msub><annotation encoding="application/x-tex">D_{-q}</annotation></semantics></math>.</p>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>D</mi><mrow><mi>−</mi><mi>q</mi></mrow></msub><annotation encoding="application/x-tex">D_{-q}</annotation></semantics></math>
+(Gradshteyn &amp; Ryzhik, 2014, §3.462; NIST DLMF, §12.5).</p>
 </div>
 </div>
 <div class="section level3">
@@ -1507,7 +1510,28 @@ better).</caption>
 </tr>
 </tbody>
 </table>
+<hr>
 </div>
+</div>
+<div class="section level2">
+<h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
+</h2>
+<ul>
+<li>Gradshteyn, I. S., &amp; Ryzhik, I. M. (2014). <em>Table of
+Integrals, Series, and Products</em> (8th ed., D. Zwillinger &amp; V.
+Moll, Eds.). Academic Press. (§3.462: integral representation of
+parabolic cylinder functions.)</li>
+<li>Johnstone, I. M., &amp; Silverman, B. W. (2004). Needles and straw
+in haystacks: Empirical Bayes estimates of possibly sparse sequences.
+<em>The Annals of Statistics</em>, 32(4), 1594–1649.</li>
+<li>Jørgensen, B. (1982). <em>Statistical Properties of the Generalized
+Inverse Gaussian Distribution</em>. Lecture Notes in Statistics, Vol. 9.
+Springer-Verlag.</li>
+<li>NIST Digital Library of Mathematical Functions (DLMF). Release 1.2,
+§12.5 (<em>Parabolic Cylinder Functions: Integral Representations</em>).
+<a href="https://dlmf.nist.gov/12.5" class="external-link uri">https://dlmf.nist.gov/12.5</a>
+</li>
+</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
