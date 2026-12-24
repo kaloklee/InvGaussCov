@@ -106,8 +106,6 @@ g_2(\psi \mid \mu_0, \tau_0)
 \qquad \psi > 0. \tag{4}
 $$
 
-*(Under the change of variable $M = 1/\psi$, the general size-biased truncated normal prior $g_r(\psi) \propto \psi^r \exp\{-(\psi - \mu_0)^2/(2\tau_0^2)\}$ corresponds to a positive Generalized Inverse Normal distribution on $M$ with exponent $\alpha = r + 2$; see Robert, 1991.)*
-
 Integrating $\psi$ out of the product of (2) and (4), complete the square in the exponent with $D = 1 + \lambda\tau_0^2 B_0$, $\tau_x = \tau_0 / \sqrt{D}$, $\mu_x = (\mu_0 + \lambda\tau_0^2 x)/D$, and $a_x = \mu_x/\tau_x = (a_0 + \lambda\tau_0 x)/\sqrt{D}$:
 
 $$
@@ -659,4 +657,3 @@ knitr::kable(rev_tab, row.names = FALSE,
 - Johnstone, I. M., & Silverman, B. W. (2005). EbayesThresh: R programs for empirical Bayes thresholding. *Journal of Statistical Software*, 12(8), 1–38.
 - Jørgensen, B. (1982). *Statistical Properties of the Generalized Inverse Gaussian Distribution*. Lecture Notes in Statistics, Vol. 9. Springer-Verlag. https://doi.org/10.1007/978-1-4612-5698-4
 - NIST Digital Library of Mathematical Functions (DLMF). Release 1.2, §12.5 (*Parabolic Cylinder Functions: Integral Representations*). https://dlmf.nist.gov/12.5
-- Robert, C. (1991). Generalized inverse normal distributions. *Statistics & Probability Letters*, 11(1), 37–41. https://doi.org/10.1016/0167-7152(91)90174-P
