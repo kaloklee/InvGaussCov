@@ -1,0 +1,26 @@
+Package: InvGaussCov
+Type: Package
+Title: Inverse-Gaussian Repeated-Outcome Models with Covariates
+Version: 0.1.0
+Authors@R: person("Ka Lok", "Lee", email = "kaloklee@gmail.com", role = c("aut", "cre"))
+Description: Maximum likelihood estimation of Inverse-Gaussian mixture models
+    for repeated strictly positive outcomes (such as transaction spend,
+    insurance claims, healthcare costs, or durations) with time-varying and
+    time-invariant covariates and unobserved cross-sectional heterogeneity.
+    Supports Gamma mixing (IG-Gamma, with data-driven tail shape) and strictly
+    conjugate size-biased truncated normal mixing (IG-SBTN2, IG-SBTN3,
+    IG-SBTN1), along with closed-form posterior expected values, predictive
+    log-densities, and diagnostic plots.
+License: Apache License (>= 2)
+Encoding: UTF-8
+Language: en-US
+LazyData: true
+Imports: stats, graphics
+Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Depends:
+    R (>= 3.5)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
+URL: https://github.com/kaloklee/InvGaussCov
+BugReports: https://github.com/kaloklee/InvGaussCov/issues

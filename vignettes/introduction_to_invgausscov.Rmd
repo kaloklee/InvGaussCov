@@ -1,0 +1,88 @@
+---
+title: "Introduction to InvGaussCov"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Introduction to InvGaussCov}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 6.5,
+  fig.height = 4.2
+)
+library(InvGaussCov)
+```
+
+## Overview
+
+**InvGaussCov** fits Inverse-Gaussian mixture models for repeated strictly positive outcomes (such as transaction spend, insurance claim severity, healthcare costs, or durations) with time-varying and time-invariant covariates and unobserved cross-sectional heterogeneity.
+
+For subject $i$ on observation $j = 1, \dots, x_i$ with covariate vector $w_{ij}$ (no intercept) and linear predictor $\eta_{ij} = w_{ij}^\top \beta$:
+
+$$
+Z_{ij} \mid \psi_i, \lambda, \beta, w_{ij}
+\stackrel{\text{ind.}}{\sim}
+\operatorname{IG}\!\left(\text{mean} = \frac{e^{\eta_{ij}}}{\psi_i},\;\; \text{shape} = \lambda e^{\eta_{ij}}\right),
+$$
+
+where $M_i = 1 / \psi_i > 0$ is subject $i$'s latent baseline mean outcome (at $w_{ij} = 0$). Two mixing families on $\psi_i > 0$ are provided:
+
+- **`mixing = "gamma"` (`IG-Gamma`, default):** $\psi_i \sim \operatorname{Gamma}(q, \gamma)$, so $M_i \sim \operatorname{InvGamma}(q, \gamma)$. The tail shape $q$ is estimated directly from the data. Although not strictly conjugate, the posterior lands in the generalized size-biased truncated normal family and yields closed-form marginal likelihoods and posterior expectations via the parabolic cylinder function $D_{-q}$.
+- **`mixing = "sbtn2"` (`IG-SBTN2`, recommended conjugate choice):** $\psi_i \sim \operatorname{SBTN}_2(\mu_0, \tau_0)$ with density proportional to $\psi_i^2 \exp(-(\psi_i - \mu_0)^2 / (2\tau_0^2))$ on $(0, \infty)$. Strictly conjugate, closed-form in `pnorm`/`dnorm`, guaranteeing finite $E[M]$ and $\operatorname{Var}(M)$ (`"sbtn3"` is also available when finite marginal $\operatorname{Var}(Z)$ is needed).
+
+## Fitting `IG-Gamma` and `IG-SBTN2`
+
+We illustrate on the bundled `ig_data_sample` dataset (300 subjects, time-varying covariate `x_tvc`, and static factors `group` and `segment`):
+
+```{r fit-models}
+fit_gam  <- IGcov_MLE(Value ~ x_tvc + group + segment,
+                      data = ig_data_sample, subject = "Id", mixing = "gamma")
+fit_sbtn <- IGcov_MLE(Value ~ x_tvc + group + segment,
+                      data = ig_data_sample, subject = "Id", mixing = "sbtn2")
+print(fit_gam)
+print(fit_sbtn)
+```
+
+Comparing AIC (both models have 7 parameters):
+
+```{r aic-compare}
+k <- length(fit_gam$par)
+c(IG_Gamma_AIC = 2 * fit_gam$value + 2 * k,
+  IG_SBTN2_AIC = 2 * fit_sbtn$value + 2 * k)
+```
+
+## Conditional Expected Values Given History
+
+`IGcov_expected_value()` computes $E[Z_{x+1} \mid H_x, w_{x+1}] = e^{w_{x+1}^\top \beta}\, E[M \mid H_x]$:
+
+```{r expected-values}
+last_rows <- ig_data_sample[!duplicated(ig_data_sample$Id, fromLast = TRUE), ]
+future <- last_rows[1:5, c("Id", "x_tvc", "group", "segment")]
+future$x_tvc <- 0.1
+
+IGcov_expected_value(fit_gam, newdata = future, history = ig_data_sample)
+```
+
+Passing `history = NULL` returns the prior baseline expectation for a new subject with no prior observations:
+
+```{r expected-no-hist}
+IGcov_expected_value(fit_gam, newdata = future[1:3, ], history = NULL)
+```
+
+## Diagnostic Plots
+
+**InvGaussCov** provides three diagnostic plots:
+
+1. `IGcov_plot_mixing()` — the fitted heterogeneity distribution on $M = 1/\psi$ (or $\psi$).
+2. `IGcov_plot_obs()` — observed vs. fitted **observation-level** density (exact even with time-varying covariates).
+3. `IGcov_plot_avg()` — observed vs. fitted **subject-average** density (exact for no/static covariates, IG moment-matched for time-varying covariates).
+
+```{r plots, fig.height = 3.8}
+IGcov_plot_mixing(fit_gam, scale = "mean")
+IGcov_plot_obs(fit_gam, ig_data_sample)
+IGcov_plot_avg(fit_gam, ig_data_sample)
+```
