@@ -265,6 +265,15 @@ g_2(\psi \mid \mu_0, \tau_0)
 = \frac{\psi^2}{\sqrt{2\pi}\,\tau_0^3\,h_2(a_0)} \exp\!\left(-\frac{(\psi - \mu_0)^2}{2\tau_0^2}\right),
 \qquad \psi &gt; 0. \tag{4}
 </annotation></semantics></math></p>
+<p><em>(Under the change of variable
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mo>=</mo><mn>1</mn><mi>/</mi><mi>ψ</mi></mrow><annotation encoding="application/x-tex">M = 1/\psi</annotation></semantics></math>,
+the general size-biased truncated normal prior
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>g</mi><mi>r</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>ψ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>∝</mo><msup><mi>ψ</mi><mi>r</mi></msup><mo>exp</mo><mo stretchy="false" form="prefix">{</mo><mi>−</mi><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>ψ</mi><mo>−</mo><msub><mi>μ</mi><mn>0</mn></msub><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mi>/</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><msubsup><mi>τ</mi><mn>0</mn><mn>2</mn></msubsup><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">g_r(\psi) \propto \psi^r \exp\{-(\psi - \mu_0)^2/(2\tau_0^2)\}</annotation></semantics></math>
+corresponds to a positive Generalized Inverse Normal distribution on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math>
+with exponent
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mi>r</mi><mo>+</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\alpha = r + 2</annotation></semantics></math>;
+see Robert, 1991.)</em></p>
 <p>Integrating
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ψ</mi><annotation encoding="application/x-tex">\psi</annotation></semantics></math>
 out of the product of (2) and (4), complete the square in the exponent
@@ -571,8 +580,8 @@ still has a known normalizing integral.</li>
 <ul>
 <li>
 <strong>Normal likelihood + Laplace prior <em>(structural twin of
-<code>IG-Gamma</code>; see Johnstone &amp; Silverman,
-2004)</em>:</strong> For
+<code>IG-Gamma</code>; see Johnstone &amp; Silverman, 2005,
+§6.3)</em>:</strong> For
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>∣</mo><mi>θ</mi><mo>∼</mo><mi>𝒩</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>θ</mi><mo>,</mo><msup><mi>σ</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X \mid \theta \sim \mathcal{N}(\theta, \sigma^2)</annotation></semantics></math>
 (quadratic kernel
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><mrow><mi>−</mi><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>θ</mi><mo>−</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mi>/</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow></msup><annotation encoding="application/x-tex">e^{-(\theta - x)^2/(2\sigma^2)}</annotation></semantics></math>)
@@ -1521,15 +1530,19 @@ better).</caption>
 Integrals, Series, and Products</em> (8th ed., D. Zwillinger &amp; V.
 Moll, Eds.). Academic Press. (§3.462: integral representation of
 parabolic cylinder functions.)</li>
-<li>Johnstone, I. M., &amp; Silverman, B. W. (2004). Needles and straw
-in haystacks: Empirical Bayes estimates of possibly sparse sequences.
-<em>The Annals of Statistics</em>, 32(4), 1594–1649.</li>
+<li>Johnstone, I. M., &amp; Silverman, B. W. (2005). EbayesThresh: R
+programs for empirical Bayes thresholding. <em>Journal of Statistical
+Software</em>, 12(8), 1–38.</li>
 <li>Jørgensen, B. (1982). <em>Statistical Properties of the Generalized
 Inverse Gaussian Distribution</em>. Lecture Notes in Statistics, Vol. 9.
-Springer-Verlag.</li>
+Springer-Verlag. <a href="https://doi.org/10.1007/978-1-4612-5698-4" class="external-link uri">https://doi.org/10.1007/978-1-4612-5698-4</a>
+</li>
 <li>NIST Digital Library of Mathematical Functions (DLMF). Release 1.2,
 §12.5 (<em>Parabolic Cylinder Functions: Integral Representations</em>).
 <a href="https://dlmf.nist.gov/12.5" class="external-link uri">https://dlmf.nist.gov/12.5</a>
+</li>
+<li>Robert, C. (1991). Generalized inverse normal distributions.
+<em>Statistics &amp; Probability Letters</em>, 11(1), 37–41. <a href="https://doi.org/10.1016/0167-7152(91)90174-P" class="external-link uri">https://doi.org/10.1016/0167-7152(91)90174-P</a>
 </li>
 </ul>
 </div>

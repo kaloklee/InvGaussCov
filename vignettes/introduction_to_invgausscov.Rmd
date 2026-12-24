@@ -106,6 +106,8 @@ g_2(\psi \mid \mu_0, \tau_0)
 \qquad \psi > 0. \tag{4}
 $$
 
+*(Under the change of variable $M = 1/\psi$, the general size-biased truncated normal prior $g_r(\psi) \propto \psi^r \exp\{-(\psi - \mu_0)^2/(2\tau_0^2)\}$ corresponds to a positive Generalized Inverse Normal distribution on $M$ with exponent $\alpha = r + 2$; see Robert, 1991.)*
+
 Integrating $\psi$ out of the product of (2) and (4), complete the square in the exponent with $D = 1 + \lambda\tau_0^2 B_0$, $\tau_x = \tau_0 / \sqrt{D}$, $\mu_x = (\mu_0 + \lambda\tau_0^2 x)/D$, and $a_x = \mu_x/\tau_x = (a_0 + \lambda\tau_0 x)/\sqrt{D}$:
 
 $$
@@ -241,7 +243,7 @@ A common misconception is that a **conjugate** prior is required to obtain a clo
 
 ### Two Classic Examples
 
-- **Normal likelihood + Laplace prior *(structural twin of `IG-Gamma`; see Johnstone & Silverman, 2004)*:** For $X \mid \theta \sim \mathcal{N}(\theta, \sigma^2)$ (quadratic kernel $e^{-(\theta - x)^2/(2\sigma^2)}$) and $\theta \sim \operatorname{Laplace}(0, b)$ (linear kernel $\frac{1}{2b} e^{-|\theta|/b}$), the posterior is **not Laplace** — it becomes a two-piece **truncated normal**. Splitting $\int_{-\infty}^{\infty} = \int_0^\infty + \int_{-\infty}^0$ and completing the square on each half gives a closed-form marginal density via $\Phi$:
+- **Normal likelihood + Laplace prior *(structural twin of `IG-Gamma`; see Johnstone & Silverman, 2005, §6.3)*:** For $X \mid \theta \sim \mathcal{N}(\theta, \sigma^2)$ (quadratic kernel $e^{-(\theta - x)^2/(2\sigma^2)}$) and $\theta \sim \operatorname{Laplace}(0, b)$ (linear kernel $\frac{1}{2b} e^{-|\theta|/b}$), the posterior is **not Laplace** — it becomes a two-piece **truncated normal**. Splitting $\int_{-\infty}^{\infty} = \int_0^\infty + \int_{-\infty}^0$ and completing the square on each half gives a closed-form marginal density via $\Phi$:
   $$
   f(x) = \frac{e^{\sigma^2/(2b^2)}}{2b}\left[
     e^{-x/b}\,\Phi\!\left(\frac{x - \sigma^2/b}{\sigma}\right)
@@ -654,6 +656,7 @@ knitr::kable(rev_tab, row.names = FALSE,
 # References
 
 - Gradshteyn, I. S., & Ryzhik, I. M. (2014). *Table of Integrals, Series, and Products* (8th ed., D. Zwillinger & V. Moll, Eds.). Academic Press. (§3.462: integral representation of parabolic cylinder functions.)
-- Johnstone, I. M., & Silverman, B. W. (2004). Needles and straw in haystacks: Empirical Bayes estimates of possibly sparse sequences. *The Annals of Statistics*, 32(4), 1594–1649.
-- Jørgensen, B. (1982). *Statistical Properties of the Generalized Inverse Gaussian Distribution*. Lecture Notes in Statistics, Vol. 9. Springer-Verlag.
+- Johnstone, I. M., & Silverman, B. W. (2005). EbayesThresh: R programs for empirical Bayes thresholding. *Journal of Statistical Software*, 12(8), 1–38.
+- Jørgensen, B. (1982). *Statistical Properties of the Generalized Inverse Gaussian Distribution*. Lecture Notes in Statistics, Vol. 9. Springer-Verlag. https://doi.org/10.1007/978-1-4612-5698-4
 - NIST Digital Library of Mathematical Functions (DLMF). Release 1.2, §12.5 (*Parabolic Cylinder Functions: Integral Representations*). https://dlmf.nist.gov/12.5
+- Robert, C. (1991). Generalized inverse normal distributions. *Statistics & Probability Letters*, 11(1), 37–41. https://doi.org/10.1016/0167-7152(91)90174-P
